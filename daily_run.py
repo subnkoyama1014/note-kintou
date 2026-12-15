@@ -177,6 +177,11 @@ new = dict(no=no, date=date, etf_close=etf if etf is not None else st['etf_close
                                                   ret=s['ret'], w=s['w'], l=s['l'], dr=s['dr'], streak=s['streak']) for s in S})
 if extra_out: new['extra'] = extra_out
 elif st.get('extra'): new['extra'] = st['extra']
+ym = date[:7]; mo = st.get('month') if st.get('month', {}).get('ym') == ym else {"ym": ym, "w": 0, "l": 0, "start_me": st['series'][-1]['me'], "start_etf": st['series'][-1]['etf'], "start_total": st['total']}
+mo = dict(mo, w=mo['w'] + (win is True), l=mo['l'] + (win is False), end_me=series[-1]['me'], end_etf=series[-1]['etf'], end_total=td['total'])
+if st.get('month') and st['month'].get('ym') != ym: new['prev_month'] = st['month']
+elif st.get('prev_month'): new['prev_month'] = st['prev_month']
+new['month'] = mo
 new['low'] = {"name": share[-1]['name'], "days": lowd}
 new['log'] = (st.get('log', []) + [{"date": date, "me": me, "etf": etf_chg, "win": win, "rec": records, "day": {s['name']: s['day'] for s in S}}])[-10:]
 json.dump(new, open(f"{out}/new_state.json", 'w'), ensure_ascii=False, separators=(',', ':'))
