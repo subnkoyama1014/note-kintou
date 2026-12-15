@@ -270,8 +270,16 @@ row = {"日付": f"#{no} {date}", "date:日:start": date, "date:日:is_datetime"
        "私 前日比%": me, "通算勝": wins, "通算負": losses, "私 指数": series[-1]['me'], "日経平均 指数": series[-1]['etf'],
        "総資産": total, "10銘柄評価額": T, "配当": div, "首位": rank[0]['name'], "評価額最下位": low, "記録": " / ".join(records)}
 if etf_chg is not None: row["日経平均 前日比%"] = etf_chg; row["1321終値"] = etf
-for s in S: row[s['name']] = s['value']
-for name, v in extra_out.items(): row[name] = v['value']
+trades = []
+for s in S:
+    row[s['name']] = s['value']; row[s['name'] + " 株数"] = s['qty']
+    pq = st['stocks'][s['name']]['qty']
+    if s['qty'] != pq: trades.append(f"{s['name']} {pq}→{s['qty']}株({'+' if s['qty'] > pq else '−'}{abs(s['qty']-pq)})")
+for name, v in extra_out.items():
+    row[name] = v['value']; row[name + " 株数"] = v['qty']
+    pq = st['extra'][name]['qty']
+    if v['qty'] != pq: trades.append(f"{name} {pq}→{v['qty']}株({'+' if v['qty'] > pq else '−'}{abs(v['qty']-pq)})")
+row["売買"] = " / ".join(trades)
 json.dump(row, open(f"{out}/notion_row.json", 'w'), ensure_ascii=False)
 json.dump(summ, open(f"{out}/summary.json", 'w'), ensure_ascii=False, indent=1)
 print(json.dumps(summ, ensure_ascii=False))
