@@ -120,6 +120,21 @@ for s in S:
     sh = s['value'] / T * 100
     if sh >= 13: records.append(f"{s['name']}の割合が{sh:.1f}%(15%で売る目安)")
 total = td['total']; tchg = total - st['total']; tpct = r2((total/st['total']-1)*100)
+# ---- 番外(10銘柄の外。勝負には入れない) ----
+EXTRA = {"4755": "楽天グループ"}
+extra_out = {}; extra_lines = []
+for code, name in EXTRA.items():
+    if code not in td.get('extra', {}) or name not in st.get('extra', {}): continue
+    qty, val = td['extra'][code]; p = st['extra'][name]
+    pr = val/qty; dday = r2((pr/(p['value']/p['qty'])-1)*100); ret = r2((pr/p['base_price']-1)*100)
+    if etf_chg is None: res = '分'
+    else: res = '勝' if dday > etf_chg else ('負' if dday < etf_chg else '分')
+    w, l, dr = p['w'] + (res == '勝'), p['l'] + (res == '負'), p['dr'] + (res == '分')
+    k = {'勝': '連勝', '負': '連敗'}.get(res)
+    stv = (f"{int(p['streak'][:-2])+1}{k}" if k and p['streak'].endswith(k) else (f"1{k}" if k else '-'))
+    extra_out[name] = dict(code=code, qty=qty, value=val, base_price=p['base_price'], w=w, l=l, dr=dr, streak=stv)
+    extra_lines.append(f"・{name}: 今日{sg(dday)}%(日経平均に{ {'勝':'勝ち','負':'負け','分':'引き分け'}[res] })、12/14から{sg(ret)}%、通算{w}勝{l}敗、{stv}")
+    if stv[:-2].isdigit() and int(stv[:-2]) >= 3: records.append(f"番外の{name}が{stv}")
 # ---- 図 ----
 fig_in = dict(no=no, date=date, prev_date=st['date'], me_chg=me, etf_chg=etf_chg if etf_chg is not None else 0,
               record=(records[0] if records else ''), total=total, total_chg_yen=tchg, total_chg_pct=tpct, wins=wins, losses=losses, series=series,
@@ -150,6 +165,7 @@ L += ["■ルールの判定", f"【画像: holdings_pie_{date}.png】",
       f"・15%超え: {'、'.join(over) if over else 'なし'}",
       f"・今日の売買: {'あり(約定一覧で確認)' if buys else 'なし'}",
       f"・受け取った配当: {', '.join(f'{k} {v:,}円' for k,v in td.get('dividends',{}).items()) or 'なし'}", "",
+      ] + ((["■番外: 楽天グループ(勝負の外。株主優待が目的)"] + extra_lines + [""]) if extra_lines else []) + [
       "■本音", "【本音: 1〜3行。予想は書かない】", "",
       "前回の記事: 【前回の毎日投稿のURL】", "ルールブック: 【#0 ルールブックのURL】", "",
       "※本記事は投資勧誘を目的としたものではありません。投資判断はご自身の責任でお願いします。", "",
@@ -159,6 +175,8 @@ open(f"{out}/body.txt", 'w').write("\n".join(L))
 new = dict(no=no, date=date, etf_close=etf if etf is not None else st['etf_close'], total=total, wins=wins, losses=losses,
            series=series, stocks={s['name']: dict(code=s['code'], qty=s['qty'], value=s['value'], base_price=st['stocks'][s['name']]['base_price'],
                                                   ret=s['ret'], w=s['w'], l=s['l'], dr=s['dr'], streak=s['streak']) for s in S})
+if extra_out: new['extra'] = extra_out
+elif st.get('extra'): new['extra'] = st['extra']
 new['low'] = {"name": share[-1]['name'], "days": lowd}
 new['log'] = (st.get('log', []) + [{"date": date, "me": me, "etf": etf_chg, "win": win, "rec": records, "day": {s['name']: s['day'] for s in S}}])[-10:]
 json.dump(new, open(f"{out}/new_state.json", 'w'), ensure_ascii=False, separators=(',', ':'))
