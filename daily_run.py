@@ -161,7 +161,7 @@ new = dict(no=no, date=date, etf_close=etf if etf is not None else st['etf_close
                                                   ret=s['ret'], w=s['w'], l=s['l'], dr=s['dr'], streak=s['streak']) for s in S})
 new['low'] = {"name": share[-1]['name'], "days": lowd}
 new['log'] = (st.get('log', []) + [{"date": date, "me": me, "etf": etf_chg, "win": win, "rec": records, "day": {s['name']: s['day'] for s in S}}])[-10:]
-json.dump(new, open(f"{out}/new_state.json", 'w'), ensure_ascii=False, indent=0)
+json.dump(new, open(f"{out}/new_state.json", 'w'), ensure_ascii=False, separators=(',', ':'))
 # ---- 週末まとめ(金曜日だけ) ----
 weekly = None
 dt = datetime.date(int(y), int(m), int(d))
@@ -200,7 +200,7 @@ if dt.weekday() == 4:
            "※本記事は投資勧誘を目的としたものではありません。投資判断はご自身の責任でお願いします。", "",
            "#株式投資 #均等保有投資 #投資日記 #日本株 #資産推移"]
     open(f"{out}/weekly_body.txt", 'w').write("\n".join(WL))
-    json.dump(new, open(f"{out}/new_state.json", 'w'), ensure_ascii=False, indent=0)
+    json.dump(new, open(f"{out}/new_state.json", 'w'), ensure_ascii=False, separators=(',', ':'))
     import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt, glob
     from matplotlib import font_manager as fm
     from matplotlib.patches import FancyBboxPatch
