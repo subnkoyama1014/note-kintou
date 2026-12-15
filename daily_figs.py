@@ -127,6 +127,7 @@ fig.text(0.075, 0.24, f"{sgn(d['me_chg'], 1 if abs(d['me_chg'])>=0.05 else 2)}%"
 fig.text(0.17, 0.24, "日経平均 ", fontsize=17, color=INK)
 fig.text(0.265, 0.24, f"{sgn(d['etf_chg'], 1 if abs(d['etf_chg'])>=0.05 else 2)}%", fontsize=17, fontweight='bold', color=col(d['etf_chg']))
 fig.text(0.04, 0.12, f"通算 {d['wins']}勝{d['losses']}敗", fontsize=24, fontweight='bold', color=INK)
+if d.get('record'): fig.text(0.04, 0.05, f"記録: {d['record']}", fontsize=16, fontweight='bold', color=RED)
 # 右: 通算グラフ
 ser = d['series']; xs = list(range(len(ser)))
 ax = fig.add_axes([0.42, 0.13, 0.54, 0.72])

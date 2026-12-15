@@ -8,7 +8,7 @@
 # 出力: input.json(図用) / body.txt(本文。【】の所だけClaudeが書く) / new_state.json / summary.json / 図3枚
 import json, sys, os, subprocess, datetime
 # ---- 仕上げモード: python3 daily_run.py --fill 出力フォルダ fill.json ----
-# fill.json: {"reasons":["スクエニHD(+2.06%): …(報道)"], "honne":"1〜3行", "hint":"タイトルの一言",
+# fill.json(金曜は weekly_reasons / weekly_honne / weekly_sources も): {"reasons":["スクエニHD(+2.06%): …(報道)"], "honne":"1〜3行", "hint":"タイトルの一言",
 #             "prev_url":"https://note.com/…", "rb_url":"https://note.com/…またはnull", "sources":["https://…"]}
 # 出力: final_body.txt(noteに貼る本文) / title.txt / notion.md(Notionページの中身。{{IMG:ファイル名}}を画像に置き換えて使う)
 if len(sys.argv) > 1 and sys.argv[1] == '--fill':
@@ -31,7 +31,23 @@ if len(sys.argv) > 1 and sys.argv[1] == '--fill':
     N += ["## 本文(noteにそのまま貼れる形)", "", "```plain text", final, "```"]
     if f.get('sources'): N += ["", "出典(値動きの理由)"] + [f"- {u}" for u in f['sources']]
     open(f"{out}/notion.md", 'w').write("\n".join(N))
-    print(json.dumps({"title": title, "notion_md": f"{out}/notion.md"}, ensure_ascii=False)); sys.exit(0)
+    res_w = {}
+    if sm.get('weekly'):
+        wk = sm['weekly']; WB = []
+        for line in open(f"{out}/weekly_body.txt").read().split("\n"):
+            if line.startswith("【週の理由"): WB += [f"・{r}" for r in f.get('weekly_reasons', [])]
+            elif line.startswith("【週の本音"): WB.append(f.get('weekly_honne', '').strip())
+            else: WB.append(line.replace("【前回の毎日投稿のURL】", f.get('prev_url') or "https://note.com/30toushinikki/n/n3c4861da29a1")
+                                .replace("【#0 ルールブックのURL】", f.get('rb_url') or "【#0 ルールブックのURL】"))
+        wf = "\n".join(WB); open(f"{out}/weekly_final.txt", 'w').write(wf); open(f"{out}/weekly_title.txt", 'w').write(wk['title'])
+        M = ['<callout icon="📌" color="yellow_bg">', "週間まとめ。本文をコピーしてnoteに貼り、【画像】の場所に下の同名の図(長押しで保存)を入れてください。サムネイルは見出し画像。", "</callout>", "",
+             f"タイトル案: **{wk['title']}**", "", "## 画像(長押しで保存してnoteに入れる)", "",
+             f"見出し画像: thumbnail_weekly_{d}.png", "{{IMG:" + f"thumbnail_weekly_{d}.png" + "}}", "",
+             f"「■今週の動き」の下: week_chart_{d}.png", "{{IMG:" + f"week_chart_{d}.png" + "}}", "",
+             "## 本文(noteにそのまま貼れる形)", "", "```plain text", wf, "```"]
+        if f.get('weekly_sources'): M += ["", "出典(値動きの理由)"] + [f"- {u}" for u in f['weekly_sources']]
+        open(f"{out}/weekly_notion.md", 'w').write("\n".join(M)); res_w = {"weekly_title": wk['title'], "weekly_notion_md": f"{out}/weekly_notion.md"}
+    print(json.dumps(dict({"title": title, "notion_md": f"{out}/notion.md"}, **res_w), ensure_ascii=False)); sys.exit(0)
 st = json.load(open(sys.argv[1])); td = json.load(open(sys.argv[2])); out = sys.argv[3].rstrip('/')
 os.makedirs(out, exist_ok=True)
 NAMES = {"9684":"スクエニHD","7203":"トヨタ自動車","2914":"JT","6758":"ソニーG","7011":"三菱重工業",
@@ -89,10 +105,24 @@ over = [f"{s['name']} {s['value']/T*100:.2f}%" for s in S if s['value']/T > 0.15
 long_w = max(S, key=lambda s: int(s['streak'][:-2]) if s['streak'].endswith('連勝') else 0)
 movers = [s for s in S if abs(s['day']) >= 2.0]
 top, bot = max(S, key=lambda s: s['day']), min(S, key=lambda s: s['day'])
+# ---- 今日の記録(節目) ----
+records = []
+for s in S:
+    n = int(s['streak'][:-2]) if s['streak'][:-2].isdigit() else 0
+    if n >= 3: records.append(f"{s['name']}が{s['streak']}")
+lowd = (st.get('low', {}).get('days', 0) + 1) if st.get('low', {}).get('name') == share[-1]['name'] else 1
+if lowd >= 3: records.append(f"{share[-1]['name']}が{lowd}日連続で最下位")
+lead_now = series[-1]['me'] > series[-1]['etf']; lead_prev = series[-2]['me'] > series[-2]['etf']
+if lead_now != lead_prev: records.append("通算で日経平均を逆転" if lead_now else "通算で日経平均に逆転された")
+if int(td['total'] // 100000) != int(st['total'] // 100000):
+    records.append(f"総資産が{int(td['total'] // 100000) * 10}万円台に" + ("乗せた" if td['total'] > st['total'] else "下がった"))
+for s in S:
+    sh = s['value'] / T * 100
+    if sh >= 13: records.append(f"{s['name']}の割合が{sh:.1f}%(15%で売る目安)")
 total = td['total']; tchg = total - st['total']; tpct = r2((total/st['total']-1)*100)
 # ---- 図 ----
 fig_in = dict(no=no, date=date, prev_date=st['date'], me_chg=me, etf_chg=etf_chg if etf_chg is not None else 0,
-              total=total, total_chg_yen=tchg, total_chg_pct=tpct, wins=wins, losses=losses, series=series,
+              record=(records[0] if records else ''), total=total, total_chg_yen=tchg, total_chg_pct=tpct, wins=wins, losses=losses, series=series,
               stocks=[{k: s[k] for k in ('name','value','prev_value','ret','prev_ret','day','res','w','l','dr','prev_w','streak')} for s in S])
 json.dump(fig_in, open(f"{out}/input.json", 'w'), ensure_ascii=False)
 subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'daily_figs.py'), f"{out}/input.json", out], check=True)
@@ -105,6 +135,7 @@ L += ["【今日の結果】", f"・総資産: {total:,}円(前日比 {'+' if tc
       f"・通算: 私 {series[-1]['me']:.2f}/日経平均 {series[-1]['etf']:.2f}({wins}勝{losses}敗)",
       f"※{y}年{int(m)}月{int(d)}日の終値ベース。起点は12月14日の終値(=100)です。", "※日経平均は配当込み。ETF「1321」の終値で計算しています。", ""]
 L += ["■成績ランキング", f"【画像: standings_{date}.png】", f"今日、日経平均に勝ったのは10銘柄のうち{won}銘柄でした。"]
+if records: L.append("今日の記録: " + "、".join(records[:3]))
 if moves: L.append("順位の動き: " + "、".join(moves[:3]) + ("ほか" if len(moves) > 3 else ""))
 L.append("上位3")
 L += [f"・{i+1}位 {FULL.get(s['name'], s['name'])} {s['w']}勝{s['l']}敗 {sg(s['ret'])}%" for i, s in enumerate(rank[:3])]
@@ -128,11 +159,86 @@ open(f"{out}/body.txt", 'w').write("\n".join(L))
 new = dict(no=no, date=date, etf_close=etf if etf is not None else st['etf_close'], total=total, wins=wins, losses=losses,
            series=series, stocks={s['name']: dict(code=s['code'], qty=s['qty'], value=s['value'], base_price=st['stocks'][s['name']]['base_price'],
                                                   ret=s['ret'], w=s['w'], l=s['l'], dr=s['dr'], streak=s['streak']) for s in S})
+new['low'] = {"name": share[-1]['name'], "days": lowd}
+new['log'] = (st.get('log', []) + [{"date": date, "me": me, "etf": etf_chg, "win": win, "rec": records, "day": {s['name']: s['day'] for s in S}}])[-10:]
 json.dump(new, open(f"{out}/new_state.json", 'w'), ensure_ascii=False, indent=0)
+# ---- 週末まとめ(金曜日だけ) ----
+weekly = None
+dt = datetime.date(int(y), int(m), int(d))
+if dt.weekday() == 4:
+    monday = dt - datetime.timedelta(days=4)
+    W = [e for e in new['log'] if datetime.date.fromisoformat(e['date']) >= monday]
+    def chain(vals):
+        x = 1.0
+        for v in vals: x *= 1 + (v or 0)/100
+        return r2((x-1)*100)
+    wme, wetf = chain(e['me'] for e in W), chain(e['etf'] for e in W)
+    ww = sum(e['win'] is True for e in W); wl = sum(e['win'] is False for e in W)
+    sw = {n: chain(e['day'].get(n, 0) for e in W) for n in NAMES.values()}
+    mvp = max(sw, key=sw.get); worst = min(sw, key=sw.get)
+    wrec = []
+    for e in W:
+        for r in e.get('rec', []):
+            if r not in wrec: wrec.append(r)
+    wno = (st.get('week_no', 0) + 1)
+    new['week_no'] = wno
+    rng = f"{monday.month}/{monday.day}〜{md}"
+    wres = '勝ち越し' if ww > wl else ('負け越し' if ww < wl else '五分')
+    weekly = dict(no=wno, range=rng, me=wme, etf=wetf, ww=ww, wl=wl, mvp=mvp, mvp_v=sw[mvp], worst=worst, worst_v=sw[worst],
+                  title=f"週間まとめ #W{wno} {rng} 私 {sg(wme)}% vs 日経平均 {sg(wetf)}%。今週のMVPは{FULL.get(mvp, mvp)}")
+    WL = ["【今週の結果】", f"・10銘柄: {sg(wme)}%", f"・日経平均(配当込み): {sg(wetf)}%",
+          f"・今週の勝負: {ww}勝{wl}敗({wres})", f"・通算: 私 {series[-1]['me']:.2f}/日経平均 {series[-1]['etf']:.2f}({wins}勝{losses}敗)",
+          f"※{rng}の終値ベース。起点は12月14日の終値(=100)です。", "※日経平均は配当込み。ETF「1321」の終値で計算しています。", "",
+          "■今週の動き", f"【画像: week_chart_{date}.png】"]
+    WL += [f"・{datetime.date.fromisoformat(e['date']).month}/{datetime.date.fromisoformat(e['date']).day} 私 {sg(e['me'])}% / 日経平均 {sg(e['etf'] or 0)}% → {'勝ち' if e['win'] else ('負け' if e['win'] is False else '-')}" for e in W]
+    WL += ["", "■今週のMVPとワースト", f"・MVP: {FULL.get(mvp, mvp)}({sg(sw[mvp])}%)", f"・ワースト: {FULL.get(worst, worst)}({sg(sw[worst])}%)",
+           "【週の理由: MVPとワーストの値動きの理由を1行ずつ。(報道)(推定)。見つからなければ「材料は見つからず」】", ""]
+    WL += ["■今週の記録"] + ([f"・{r}" for r in wrec] or ["・特になし"]) + ["",
+           "■ルールの判定", f"・今の時点の買い増し候補(評価額が最下位): {low}", "・判断は月末の評価額で行い、翌月の初めに売買します", "",
+           "■本音", "【週の本音: 1〜3行。予想は書かない】", "",
+           "前回の記事: 【前回の毎日投稿のURL】", "ルールブック: 【#0 ルールブックのURL】", "",
+           "※本記事は投資勧誘を目的としたものではありません。投資判断はご自身の責任でお願いします。", "",
+           "#株式投資 #均等保有投資 #投資日記 #日本株 #資産推移"]
+    open(f"{out}/weekly_body.txt", 'w').write("\n".join(WL))
+    json.dump(new, open(f"{out}/new_state.json", 'w'), ensure_ascii=False, indent=0)
+    import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt, glob
+    from matplotlib import font_manager as fm
+    from matplotlib.patches import FancyBboxPatch
+    for p in glob.glob('/usr/share/fonts/opentype/noto/NotoSansCJK-*.ttc'): fm.fontManager.addfont(p)
+    plt.rcParams['font.family'] = 'Noto Sans CJK JP'
+    RED, GRN, GRY, INK, SUB = '#d62c2c', '#1f9d55', '#9aa0a6', '#222222', '#777777'
+    labs = [f"{datetime.date.fromisoformat(e['date']).month}/{datetime.date.fromisoformat(e['date']).day}" for e in W]
+    fig, ax = plt.subplots(figsize=(12.8, 7.2), dpi=100); import numpy as np; x = np.arange(len(W))
+    ax.bar(x-0.18, [e['me'] for e in W], 0.34, color=[RED if e['win'] else GRN for e in W], label='私(10銘柄)')
+    ax.bar(x+0.18, [e['etf'] or 0 for e in W], 0.34, color=GRY, label='日経平均(配当込み)')
+    for i, e in enumerate(W):
+        ax.text(i-0.18, e['me'] + (0.05 if e['me'] >= 0 else -0.05), f"{sg(e['me'])}%", ha='center', va='bottom' if e['me'] >= 0 else 'top', fontsize=12, fontweight='bold', color=RED if e['win'] else GRN)
+        ax.text(i, ax.get_ylim()[1] if False else 0, "", fontsize=1)
+    ax.axhline(0, color='#555', lw=1); ax.set_xticks(x, [f"{l}\n{'勝ち' if e['win'] else '負け'}" for l, e in zip(labs, W)], fontsize=14)
+    ax.set_yticks([]); [ax.spines[k].set_visible(False) for k in ['top', 'right', 'left']]; ax.legend(frameon=False, fontsize=13, loc='upper right')
+    fig.text(0.03, 0.94, f"今週の動き（#W{wno} {rng}）", fontsize=24, fontweight='bold', color=INK)
+    fig.text(0.03, 0.89, f"毎日の前日比。今週は{ww}勝{wl}敗、週の成績は 私 {sg(wme)}% / 日経平均 {sg(wetf)}%", fontsize=14, color=SUB)
+    fig.text(0.03, 0.02, f"{rng}の終値ベース　出典: SBI証券（Moneytree経由）、NEXT FUNDS 1321", fontsize=11, color=SUB)
+    plt.subplots_adjust(top=0.84, bottom=0.12); fig.savefig(f"{out}/week_chart_{date}.png"); plt.close(fig)
+    win_w = wme > wetf; WC = RED if win_w else GRN
+    fig = plt.figure(figsize=(12.8, 6.7), dpi=100)
+    fig.patches.append(plt.Rectangle((0, 0.985), 1, 0.015, transform=fig.transFigure, fc=RED, ec='none'))
+    fig.text(0.05, 0.84, f"週間まとめ #W{wno}", fontsize=40, fontweight='bold', color=INK)
+    fig.text(0.05, 0.75, f"{rng}　均等保有投資 vs 日経平均", fontsize=20, color=SUB)
+    bx = fig.add_axes([0.05, 0.40, 0.40, 0.25]); bx.axis('off')
+    bx.add_patch(FancyBboxPatch((0, 0), 1, 1, boxstyle="round,pad=0,rounding_size=0.08", fc=WC, ec='none', transform=bx.transAxes))
+    bx.text(0.5, 0.5, f"今週は{'勝ち' if win_w else '負け'}", fontsize=44, fontweight='bold', color='white', ha='center', va='center', transform=bx.transAxes)
+    fig.text(0.05, 0.27, f"私 {sg(wme)}%　/　日経平均 {sg(wetf)}%", fontsize=24, fontweight='bold', color=INK)
+    fig.text(0.05, 0.15, f"今週 {ww}勝{wl}敗　通算 {wins}勝{losses}敗", fontsize=22, color=INK)
+    fig.text(0.55, 0.55, "今週のMVP", fontsize=20, color=SUB); fig.text(0.55, 0.44, f"{mvp}", fontsize=38, fontweight='bold', color=RED)
+    fig.text(0.55, 0.36, f"{sg(sw[mvp])}%", fontsize=24, fontweight='bold', color=col(sw[mvp]) if False else (RED if sw[mvp] > 0 else GRN))
+    fig.text(0.55, 0.22, f"ワースト: {worst} {sg(sw[worst])}%", fontsize=18, color=SUB)
+    fig.savefig(f"{out}/thumbnail_weekly_{date}.png"); plt.close(fig)
 summ = dict(no=no, date=date, folder=f"{date}_{no:02d}", result=res_txt, me=me, etf=etf_chg, wins=wins, losses=losses,
             title_base=f"#{no} {md} 総資産{total:,}円({sg(tpct)}%)。",
-            hints=moves + ([f"最下位が{plow}から{low}に交代"] if low != plow else []) +
+            hints=records + moves + ([f"最下位が{plow}から{low}に交代"] if low != plow else []) +
                   ([f"{long_w['name']}が{long_w['streak']}"] if long_w['streak'][0] not in '1-' else []),
-            research=[f"{s['name']}({s['code']}) {sg(s['day'])}%" for s in movers], alerts=alerts)
+            research=[f"{s['name']}({s['code']}) {sg(s['day'])}%" for s in movers], alerts=alerts, records=records,
+            weekly=(dict(weekly, research=[weekly['mvp'], weekly['worst']]) if weekly else None))
 json.dump(summ, open(f"{out}/summary.json", 'w'), ensure_ascii=False, indent=1)
 print(json.dumps(summ, ensure_ascii=False))
