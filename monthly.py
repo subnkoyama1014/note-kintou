@@ -3,7 +3,8 @@
 #   monthly.json: {"date":"2027-01-01",
 #     "positions":[{"name":"スクエニHD","ticker":"9684","qty":100,"value":364500,"acq":322100,"profit":42400}, ...](1321以外の全保有。投資信託もtickerはnullで入れる),
 #     "tx":[{"date":"2026-12-04","amount":1134,"desc":"株式配当金 スクウェア・エニックス・ホールディングス"}, ...](前月のSBI証券口座の入出金明細すべて)}
-# 仕上げ: python3 monthly.py --fill 出力フォルダ fill.json  ({"honne":"本音(5〜10行)","hint":"タイトルの一言(任意)"})
+# 仕上げ: python3 monthly.py --fill 出力フォルダ fill.json  ({"honne":"本音(5〜10行)","hint":"タイトルの一言(任意。有料部分の金額は入れない)"})
+# 注意: 見出し画像・タイトル・無料部分には、有料部分の金額(含み損益・配当・税金)を出さない
 # 出力: monthly_body.txt / monthly_final.txt / monthly_title.txt / monthly_notion.md / new_state.json / 図(thumbnail_monthly, pl_bars, pl_trend)
 import json, sys, os, glob, datetime
 import matplotlib
@@ -103,13 +104,14 @@ fig.patches.append(plt.Rectangle((0, 0.985), 1, 0.015, transform=fig.transFigure
 fig.text(0.05, 0.83, f"月次報告　{mon}", fontsize=42, fontweight='bold', color=INK)
 fig.text(0.05, 0.74, "実際の損益をそのまま公開", fontsize=22, color=SUB)
 bx = fig.add_axes([0.05, 0.38, 0.5, 0.26]); bx.axis('off')
-bx.add_patch(FancyBboxPatch((0, 0), 1, 1, boxstyle="round,pad=0,rounding_size=0.08", fc=col(ap), ec='none', transform=bx.transAxes))
-bx.text(0.5, 0.62, "含み損益(全保有)", fontsize=20, color='white', ha='center', va='center', transform=bx.transAxes)
-bx.text(0.5, 0.32, yen(ap), fontsize=42, fontweight='bold', color='white', ha='center', va='center', transform=bx.transAxes)
+bx.add_patch(FancyBboxPatch((0, 0), 1, 1, boxstyle="round,pad=0,rounding_size=0.08", fc=INK, ec='none', transform=bx.transAxes))
+bx.text(0.5, 0.64, "含み損益・配当・税金の実額", fontsize=22, color='white', ha='center', va='center', transform=bx.transAxes)
+bx.text(0.5, 0.30, "有料部分で全部公開", fontsize=36, fontweight='bold', color='white', ha='center', va='center', transform=bx.transAxes)
 fig.text(0.05, 0.25, f"{last.month}月の成績 私 {pc(mme)} / 日経平均 {pc(metf)}", fontsize=22, fontweight='bold', color=INK)
-fig.text(0.05, 0.15, f"{last.month}月の勝負 {mo.get('w', 0)}勝{mo.get('l', 0)}敗　受け取った配当 {div:,}円", fontsize=19, color=INK)
-fig.text(0.62, 0.50, "総資産", fontsize=20, color=SUB); fig.text(0.62, 0.40, f"{av // 10000}万{av % 10000:,}円", fontsize=34, fontweight='bold', color=INK)
+fig.text(0.05, 0.15, f"{last.month}月の勝負 {mo.get('w', 0)}勝{mo.get('l', 0)}敗", fontsize=19, color=INK)
+fig.text(0.62, 0.55, "有料部分の中身", fontsize=20, color=SUB)
+for i, t in enumerate(["銘柄ごとの取得額と含み損益", "受け取った配当と税金", "含み損益の推移", "数字の裏の本音"]): fig.text(0.62, 0.46 - i*0.075, "・" + t, fontsize=18, color=INK)
 fig.savefig(f"{out}/thumbnail_monthly.png"); plt.close(fig)
-sm = dict(ym=ym, folder=f"{ym}_monthly", title_base=f"【月次報告】{mon}の実際の損益を公開。含み損益{yen(ap)}、", title_tail=f"日経平均との勝負は{mo.get('w', 0)}勝{mo.get('l', 0)}敗",
+sm = dict(ym=ym, folder=f"{ym}_monthly", title_base=f"【月次報告】{mon}の実際の損益をすべて公開。", title_tail=f"日経平均との勝負は{mo.get('w', 0)}勝{mo.get('l', 0)}敗",
           paywall=paywall, images=[["見出し画像", "thumbnail_monthly.png"], ["「■銘柄ごとの実際の損益」の下", "pl_bars.png"], ["「■含み損益の推移」の下", "pl_trend.png"]], alerts=alerts)
 json.dump(sm, open(f"{out}/monthly_summary.json", 'w'), ensure_ascii=False, indent=1); print(json.dumps(sm, ensure_ascii=False))
