@@ -183,7 +183,8 @@ if st.get('month') and st['month'].get('ym') != ym: new['prev_month'] = st['mont
 elif st.get('prev_month'): new['prev_month'] = st['prev_month']
 new['month'] = mo
 new['low'] = {"name": share[-1]['name'], "days": lowd}
-new['log'] = (st.get('log', []) + [{"date": date, "me": me, "etf": etf_chg, "win": win, "rec": records, "day": {s['name']: s['day'] for s in S}}])[-10:]
+new['log'] = (st.get('log', []) + [{"date": date, "me": me, "etf": etf_chg, "win": win, "rec": records, "tv": T, "div": div, "day": {s['name']: s['day'] for s in S}}])[-25:]
+new['div_total'] = st.get('div_total', 0) + div
 json.dump(new, open(f"{out}/new_state.json", 'w'), ensure_ascii=False, separators=(',', ':'))
 # ---- 週末まとめ(金曜日だけ) ----
 weekly = None

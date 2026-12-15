@@ -3,7 +3,7 @@
 #   monthly.json: {"date":"2027-01-01",
 #     "positions":[{"name":"スクエニHD","ticker":"9684","qty":100,"value":364500,"acq":322100,"profit":42400}, ...](1321以外の全保有。投資信託もtickerはnullで入れる),
 #     "tx":[{"date":"2026-12-04","amount":1134,"desc":"株式配当金 スクウェア・エニックス・ホールディングス"}, ...](前月のSBI証券口座の入出金明細すべて)}
-# 仕上げ: python3 monthly.py --fill 出力フォルダ fill.json  ({"honne":"本音(5〜10行)","hint":"タイトルの一言(任意。有料部分の金額は入れない)"})
+# 仕上げ: python3 monthly.py --fill 出力フォルダ fill.json  ({"honne":"「うまくいったこと」「失敗・後悔」「来月も守るルール」の3つの小見出しで合計8〜15行","hint":"タイトルの一言(任意。有料部分の金額は入れない)"})
 # 注意: 見出し画像・タイトル・無料部分には、有料部分の金額(含み損益・配当・税金)を出さない
 # 出力: monthly_body.txt / monthly_final.txt / monthly_title.txt / monthly_notion.md / new_state.json / 図(thumbnail_monthly, pl_bars, pl_trend)
 import json, sys, os, glob, datetime
@@ -53,6 +53,17 @@ if cat["売買"] or cat["その他"]: alerts.append("売買または内容不明
 # 推移の記録
 hist = [h for h in st.get('pl_hist', []) if h['ym'] != ym] + [{"ym": ym, "ten_profit": tp, "all_profit": ap, "total": av}]
 low = min(ten, key=lambda p: p['value'])['name']
+BASE10 = 3114314  # 2026-12-14の終値での10銘柄の合計
+mine = BASE10 * mo.get('end_me', 100) / 100; ifnk = BASE10 * mo.get('end_etf', 100) / 100
+ML = [e for e in st.get('log', []) if e['date'].startswith(ym)]
+best = max(ML, key=lambda e: e['me']) if ML else None; worst_d = min(ML, key=lambda e: e['me']) if ML else None
+peak, dd, dd_from = 0, 0, None
+for e in ML:
+    if e.get('tv') is None: continue
+    if e['tv'] > peak: peak, pk_date = e['tv'], e['date']
+    if peak - e['tv'] > dd: dd, dd_from, dd_to = peak - e['tv'], pk_date, e['date']
+div_total = st.get('div_total', 0)
+def md_(s): dd_ = datetime.date.fromisoformat(s); return f"{dd_.month}/{dd_.day}"
 mon = f"{last.year}年{last.month}月"; nxt = f"{today.month}月"
 paywall = "―――――――― ここから有料(noteの有料ラインをここに設定) ――――――――"
 ranked = sorted(ten, key=lambda p: -p['profit'])
@@ -61,15 +72,26 @@ L = ["【この記事の要点】",
      f"■{mon}の成績", f"・10銘柄: {pc(mme)}", f"・日経平均(配当込み): {pc(metf)}",
      f"・{last.month}月の勝負: {mo.get('w', 0)}勝{mo.get('l', 0)}敗", f"・通算: 私 {mo.get('end_me', 100):.2f}/日経平均 {mo.get('end_etf', 100):.2f}", f"※{mon}末の終値ベース。起点は2026年12月14日の終値(=100)。日経平均は配当込み(ETF「1321」の終値で計算)", "",
      f"■{nxt}にやること(ルールどおり)", f"・評価額が最下位の{low}を買い増します(月末の評価額で判断し、月初めに売買するルール)", "",
-     "■有料部分の中身", "・銘柄ごとの取得額と含み損益(円)", "・10銘柄の外の保有の損益", f"・{last.month}月に受け取った配当と、引かれた税金", "・含み損益の推移", "・数字の裏の本音", "",
+     "■有料部分の中身", "・同じ金額を日経平均(配当込み)に入れていたら、いくら差がついたか(実額)", f"・{last.month}月いちばん良かった日・悪かった日と、最大の落ち込み(円)", "・銘柄ごとの取得額・1株あたりの取得単価・含み損益(円)", "・10銘柄の外の保有の損益", f"・{last.month}月に受け取った配当と、引かれた税金", "・含み損益の推移", "・数字の裏の本音", "",
      paywall, "",
+     "■同じ金額を日経平均に入れていたら",
+     f"・2026年12月14日に10銘柄へ入れた {BASE10:,}円 は、{mon}末で",
+     f"・私の10銘柄(配当込み): {round(mine):,}円",
+     f"・もし日経平均(配当込み)に入れていたら: {round(ifnk):,}円",
+     f"・差: {yen(mine - ifnk)}(私の{'勝ち' if mine > ifnk else '負け'})", "",
+     f"■{last.month}月いちばん良かった日・悪かった日"] + ([
+     f"・いちばん良かった日: {md_(best['date'])} 10銘柄 {pc(best['me'])}", f"・いちばん悪かった日: {md_(worst_d['date'])} 10銘柄 {pc(worst_d['me'])}"] if ML else ["・記録なし"]) + (
+     [f"・月の途中の最大の落ち込み: {md_(dd_from)}の高値から{md_(dd_to)}までに 10銘柄の評価額が {dd:,.0f}円 減った"] if dd else ["・月の途中で高値から減った場面はなし"]) + ["",
      "■銘柄ごとの実際の損益", "【画像: pl_bars.png】",
      f"10銘柄の合計: 取得額 {ta:,}円 → 評価額 {tv:,}円、含み損益 {yen(tp)}({pc(tp / ta * 100)})"]
-L += [f"・{p['name']}: {p['qty']:,}株 取得 {p['acq']:,}円 → 評価 {p['value']:,}円 {yen(p['profit'])}({pc(p['profit'] / p['acq'] * 100, 1)})" for p in ranked]
+L += [f"・{p['name']}: {p['qty']:,}株(取得単価 {p['acq'] / p['qty']:,.1f}円) 取得 {p['acq']:,}円 → 評価 {p['value']:,}円 {yen(p['profit'])}({pc(p['profit'] / p['acq'] * 100, 1)})" for p in ranked]
+chg = [(p['name'], st.get('avg_cost', {}).get(p['name']), p['acq'] / p['qty']) for p in ten if st.get('avg_cost', {}).get(p['name']) and abs(st['avg_cost'][p['name']] - p['acq'] / p['qty']) > 0.05]
+if chg: L += ["・今月の買い増しで変わった平均取得単価: " + "、".join(f"{n} {a0:,.1f}円→{a1:,.1f}円" for n, a0, a1 in chg)]
 L += ["", "■10銘柄の外"] + [f"・{p['name']}: 取得 {p['acq']:,}円 → 評価 {p['value']:,}円 {yen(p['profit'])}" for p in others]
 L += [f"・全保有の合計: 取得額 {aa:,}円 → 評価額 {av:,}円、含み損益 {yen(ap)}({pc(ap / aa * 100)})", "",
       f"■{last.month}月のお金の出入り",
       f"・受け取った配当: {div:,}円" + ("(" + "、".join(f"{t['desc'].replace('株式配当金 ', '')} {t['amount']:,}円" for t in cat['配当']) + ")" if cat['配当'] else ""),
+      f"・始めてからの配当の累計(10銘柄): {div_total:,}円",
       f"・税金(源泉徴収と還付の差し引き): {yen(tax)}",
       f"・売買: {'あり(下に実現損益)' if cat['売買'] else 'なし'}"] + (["【実現損益: SBI証券の実現損益画面の数字を書く】"] if cat['売買'] else []) + [
       f"・入金: {sum(t['amount'] for t in cat['入金']):,}円", "",
@@ -79,7 +101,7 @@ L += ["", "■数字の裏の本音", "【本音: 5〜10行】", "",
       "※本記事は投資勧誘を目的としたものではありません。投資判断はご自身の責任でお願いします。数字は筆者の口座の実績で、将来の成果を示すものではありません。", "",
       "#株式投資 #資産公開 #投資日記 #日本株 #均等保有投資"]
 open(f"{out}/monthly_body.txt", 'w').write("\n".join(L))
-st2 = dict(st, pl_hist=hist); json.dump(st2, open(f"{out}/new_state.json", 'w'), ensure_ascii=False, separators=(',', ':'))
+st2 = dict(st, pl_hist=hist, avg_cost={p['name']: round(p['acq'] / p['qty'], 2) for p in ten}); json.dump(st2, open(f"{out}/new_state.json", 'w'), ensure_ascii=False, separators=(',', ':'))
 # ---- 図 ----
 fig = plt.figure(figsize=(12.8, 7.2), dpi=100); ax = fig.add_axes([0.2, 0.1, 0.62, 0.72])
 rv = ranked[::-1]; mx = max(abs(p['profit']) for p in ranked) or 1
