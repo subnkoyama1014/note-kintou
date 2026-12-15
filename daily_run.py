@@ -264,5 +264,14 @@ summ = dict(no=no, date=date, folder=f"{date}_{no:02d}", result=res_txt, me=me, 
                   ([f"{long_w['name']}が{long_w['streak']}"] if long_w['streak'][0] not in '1-' else []),
             research=[f"{s['name']}({s['code']}) {sg(s['day'])}%" for s in movers], alerts=alerts, records=records,
             weekly=(dict(weekly, research=[weekly['mvp'], weekly['worst']]) if weekly else None))
+# ---- Notion「日次データ」の1行(毎日そのまま追加する) ----
+row = {"日付": f"#{no} {date}", "date:日:start": date, "date:日:is_datetime": 0, "No": no,
+       "勝敗": {True: "勝ち", False: "負け", None: "引き分け"}[win] if etf_chg is not None else "引き分け",
+       "私 前日比%": me, "通算勝": wins, "通算負": losses, "私 指数": series[-1]['me'], "日経平均 指数": series[-1]['etf'],
+       "総資産": total, "10銘柄評価額": T, "配当": div, "首位": rank[0]['name'], "評価額最下位": low, "記録": " / ".join(records)}
+if etf_chg is not None: row["日経平均 前日比%"] = etf_chg; row["1321終値"] = etf
+for s in S: row[s['name']] = s['value']
+for name, v in extra_out.items(): row[name] = v['value']
+json.dump(row, open(f"{out}/notion_row.json", 'w'), ensure_ascii=False)
 json.dump(summ, open(f"{out}/summary.json", 'w'), ensure_ascii=False, indent=1)
 print(json.dumps(summ, ensure_ascii=False))
