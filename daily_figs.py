@@ -28,7 +28,7 @@ COLORS = {'スクエニHD':'#231815','トヨタ自動車':'#EB0A1E','JT':'#0F5FA
 d = json.load(open(sys.argv[1])); out = sys.argv[2].rstrip('/')
 S = d['stocks']; date = d['date']; y, m, dd = date.split('-'); md = f"{int(m)}/{int(dd)}"
 pm = d['prev_date'].split('-'); pmd = f"{int(pm[1])}/{int(pm[2])}"
-foot = f"{y}年{int(m)}月{int(dd)}日の終値ベース　出典: SBI証券（Moneytree経由）"
+foot = f"{y}年{int(m)}月{int(dd)}日の終値ベース"
 def sgn(v, nd=2): return ("+" if v > 0 else ("±" if v == 0 else "−")) + f"{abs(v):.{nd}f}"
 def col(v): return RED if v > 0 else (GRN if v < 0 else GRY)
 

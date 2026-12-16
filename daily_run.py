@@ -242,7 +242,7 @@ if dt.weekday() == 4:
     ax.set_yticks([]); [ax.spines[k].set_visible(False) for k in ['top', 'right', 'left']]; ax.legend(frameon=False, fontsize=13, loc='upper right')
     fig.text(0.03, 0.94, f"今週の動き（#W{wno} {rng}）", fontsize=24, fontweight='bold', color=INK)
     fig.text(0.03, 0.89, f"毎日の前日比。今週は{ww}勝{wl}敗、週の成績は 私 {sg(wme)}% / 日経平均 {sg(wetf)}%", fontsize=14, color=SUB)
-    fig.text(0.03, 0.02, f"{rng}の終値ベース　出典: SBI証券（Moneytree経由）、NEXT FUNDS 1321", fontsize=11, color=SUB)
+    fig.text(0.03, 0.02, f"{rng}の終値ベース", fontsize=11, color=SUB)
     plt.subplots_adjust(top=0.84, bottom=0.12); fig.savefig(f"{out}/week_chart_{date}.png"); plt.close(fig)
     win_w = wme > wetf; WC = RED if win_w else GRN
     fig = plt.figure(figsize=(12.8, 6.7), dpi=100)

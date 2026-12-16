@@ -112,7 +112,7 @@ ax.axvline(0, color='#555', lw=1); ax.set_xlim(-mx*1.6, mx*1.6); ax.set_xticks([
 [ax.spines[k].set_visible(False) for k in ['top', 'right', 'bottom', 'left']]
 fig.text(0.03, 0.93, f"銘柄ごとの含み損益（{mon}末）", fontsize=26, fontweight='bold', color=INK)
 fig.text(0.03, 0.875, f"買った値段との差。10銘柄の合計 {yen(tp)}（{pc(tp / ta * 100)}）", fontsize=15, color=SUB)
-fig.text(0.03, 0.03, f"{mon}末の終値ベース　出典: SBI証券（筆者の口座、Moneytree経由）", fontsize=11, color=SUB)
+fig.text(0.03, 0.03, f"{mon}末の終値ベース", fontsize=11, color=SUB)
 fig.savefig(f"{out}/pl_bars.png"); plt.close(fig)
 fig, ax = plt.subplots(figsize=(12.8, 7.2), dpi=100)
 xs = range(len(hist)); ax.plot(xs, [h['ten_profit'] for h in hist], color=INK, lw=3, marker='o', label='10銘柄'); ax.plot(xs, [h['all_profit'] for h in hist], color=GRY, lw=3, ls='--', marker='o', label='全保有')
