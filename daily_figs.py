@@ -114,7 +114,7 @@ def man(v):
     o, r = divmod(int(v), 10000)
     return f"{o}万{r:,}円" if o else f"{r:,}円"
 fig = plt.figure(figsize=(12.8, 6.7), dpi=100)
-fig.patches.append(plt.Rectangle((0, 0.985), 1, 0.015, transform=fig.transFigure, fc=RED, ec='none'))
+fig.patches.append(plt.Rectangle((0, 0.95), 1, 0.05, transform=fig.transFigure, fc=WC, ec='none'))  # 上の線: 勝ち=赤、負け=緑
 fig.text(0.04, 0.87, "均等保有投資 vs 日経平均", fontsize=24, fontweight='bold', color=INK)
 fig.text(0.04, 0.80, f"#{d['no']}　{y}.{m}.{dd}", fontsize=17, color=SUB)
 fig.text(0.04, 0.63, man(d['total']), fontsize=46, fontweight='bold', color=INK)
@@ -145,6 +145,13 @@ ax.tick_params(length=0)
 off = (hi-lo+2*pad)*0.07; up_me = me[-1] >= et[-1]
 ax.text(xs[-1]+0.12, me[-1]+(off if up_me else -off), f"私 {sgn(me[-1], 1)}%", fontsize=15, fontweight='bold', color=INK, va='center')
 ax.text(xs[-1]+0.12, et[-1]+(-off if up_me else off), f"日経平均 {sgn(et[-1], 1)}%", fontsize=14, color=SUB, va='center')
+# 日経平均との差(最新の日): 私と日経平均の間に縦の線を引き、差をポイントで書く。リード=赤、ビハインド=緑
+gap = me[-1] - et[-1]; GC = RED if gap > 0 else (GRN if gap < 0 else GRY)
+gx = xs[-1] + 0.1
+ax.plot([gx, gx], [me[-1], et[-1]], color=GC, lw=2.5, solid_capstyle='butt')
+for yv in (me[-1], et[-1]): ax.plot([gx-0.04, gx+0.04], [yv, yv], color=GC, lw=2.5)
+ax.text(gx+0.08, (me[-1]+et[-1])/2, f"差 {sgn(gap, 1)}pt", fontsize=16, fontweight='bold', color=GC, ha='left', va='center',
+        bbox=dict(boxstyle='round,pad=0.25', fc='white', ec='none'))
 ax.set_title("12月14日からの通算（日経平均は配当込み）", fontsize=15, fontweight='bold', color=INK, loc='left', pad=10)
 fig.savefig(f"{out}/thumbnail_{date}.png"); plt.close(fig)
 print("ok")
