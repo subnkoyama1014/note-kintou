@@ -10,11 +10,23 @@ import json, sys, os, subprocess, datetime
 # ---- 仕上げモード: python3 daily_run.py --fill 出力フォルダ fill.json ----
 # fill.json(金曜は weekly_reasons / weekly_honne / weekly_sources も): {"reasons":["スクエニHD(+2.06%): …(報道)"], "honne":"1〜3行", "hint":"タイトルの一言",
 #             "prev_url":"https://note.com/…", "rb_url":"https://note.com/…またはnull", "sources":["https://…"]}
+#   ハイライト図(highlight.py prep で 出力フォルダ/hl.json ができている日だけ): "hl_lines":["何があった？の箇条書き3〜5行(報道)(推定)付き"],
+#             "hl_comment":"本文用の1〜2文(分かれ目に何があったか)", "topix":TOPIXの前日比%(数値。なければnull)
 # 出力: final_body.txt(noteに貼る本文) / title.txt / notion.md(Notionページの中身。{{IMG:ファイル名}}を画像に置き換えて使う)
 if len(sys.argv) > 1 and sys.argv[1] == '--fill':
     out = sys.argv[2].rstrip('/'); f = json.load(open(sys.argv[3])); sm = json.load(open(f"{out}/summary.json"))
     body = open(f"{out}/body.txt").read().split("\n"); res = []
+    hl = None
+    if os.path.exists(f"{out}/hl.json"):
+        try:
+            subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'highlight.py'), 'fig', out, sys.argv[3]], check=True)
+            hl = json.load(open(f"{out}/hl.json"))
+        except Exception as ex: print("ハイライト図は作れず:", ex, file=sys.stderr)
     for line in body:
+        if line.startswith("■成績ランキング") and hl:
+            res += ["■今日の試合の流れ", f"【画像: highlight_{hl['date']}.png】", hl['story'].replace("。勝ち", "。今日は勝ち").replace("。負け", "。今日は負け") + "。"]
+            if f.get('hl_comment'): res.append(f['hl_comment'].strip())
+            res.append("")
         if line.startswith("【値動きの理由"):
             res += [f"・{r}" for r in f.get('reasons', [])]
         elif line.startswith("【本音"):
@@ -25,6 +37,7 @@ if len(sys.argv) > 1 and sys.argv[1] == '--fill':
     final = "\n".join(res); title = sm['title_base'] + (f.get('hint') or sm['result'])
     open(f"{out}/final_body.txt", 'w').write(final); open(f"{out}/title.txt", 'w').write(title)
     d = sm['date']; imgs = [("見出し画像", f"thumbnail_{d}.png"), ("「■成績ランキング」の下", f"standings_{d}.png"), ("「■ルールの判定」の下", f"holdings_pie_{d}.png")]
+    if hl: imgs.insert(1, ("「■今日の試合の流れ」の下", f"highlight_{d}.png"))
     N = ['<callout icon="📌" color="yellow_bg">', "本文をコピーしてnoteに貼り、【画像】の場所に下の同名の図(長押しで保存)を入れてください。サムネイルは見出し画像。", "</callout>", "",
          f"タイトル案: **{title}**", "", "## 画像(長押しで保存してnoteに入れる)", ""]
     for lab, fn in imgs: N += [f"{lab}: {fn}", "{{IMG:" + fn + "}}", ""]
@@ -47,7 +60,7 @@ if len(sys.argv) > 1 and sys.argv[1] == '--fill':
              "## 本文(noteにそのまま貼れる形)", "", "```plain text", wf, "```"]
         if f.get('weekly_sources'): M += ["", "出典(値動きの理由)"] + [f"- {u}" for u in f['weekly_sources']]
         open(f"{out}/weekly_notion.md", 'w').write("\n".join(M)); res_w = {"weekly_title": wk['title'], "weekly_notion_md": f"{out}/weekly_notion.md"}
-    print(json.dumps(dict({"title": title, "notion_md": f"{out}/notion.md"}, **res_w), ensure_ascii=False)); sys.exit(0)
+    print(json.dumps(dict({"title": title, "notion_md": f"{out}/notion.md", "images": [fn for _, fn in imgs]}, **res_w), ensure_ascii=False)); sys.exit(0)
 st = json.load(open(sys.argv[1])); td = json.load(open(sys.argv[2])); out = sys.argv[3].rstrip('/')
 os.makedirs(out, exist_ok=True)
 NAMES = {"9684":"スクエニHD","7203":"トヨタ自動車","2914":"JT","6758":"ソニーG","7011":"三菱重工業",
