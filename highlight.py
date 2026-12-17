@@ -5,6 +5,7 @@
 #      raw.json = {"1321": {"open": 寄り付きの値(open配列の最初), "close": [close配列をnullも含めてそのまま]}, "9684": {...}, ...}(11本)
 #      前日の終値は state.json、今日の終値は today.json から取る(最後の点は公式の終値に置き換える)
 #      出力: 出力フォルダ/hl.json。標準出力に要約(話の流れ・分かれ目の時刻・その区間の値動き)
+# 図には出典・証券会社名・Moneytree・1321を出さない(全社ルール 2026-12-16)。報道の出典はNotionの出典欄に書く
 # 3) python3 highlight.py fig 出力フォルダ [fill.json]
 #      fill.json の hl_lines(「何があった？」の箇条書き3〜5行)と topix(TOPIXの前日比%)があれば図に入れる
 #      出力: 出力フォルダ/highlight_YYYY-MM-DD.png
@@ -98,7 +99,7 @@ if topix is not None:
 ax = fig.add_axes([0.06, 0.13, 0.58, 0.68])
 ax.fill_between(t, me, e, where=gap >= 0, interpolate=True, color=RED, alpha=0.13, lw=0)
 ax.fill_between(t, me, e, where=gap < 0, interpolate=True, color=GRN, alpha=0.13, lw=0)
-ax.plot(t, e, color=GRY, lw=2.5, ls=(0, (4, 3)), label='日経平均（1321）')
+ax.plot(t, e, color=GRY, lw=2.5, ls=(0, (4, 3)), label='日経平均（配当込み）')
 ax.plot(t, me, color=INK, lw=3, label='私（10銘柄）')
 ax.axhline(0, color='#ccc', lw=1, zorder=0); ax.axvline(150, color='#ddd', lw=6, zorder=0)
 lo, hi = min(me.min(), e.min()), max(me.max(), e.max()); pad = max((hi-lo)*0.18, 0.1)
@@ -143,7 +144,6 @@ for sp in bx.spines.values(): sp.set_visible(False)
 bx.tick_params(length=0)
 fig.text(0.70, 0.80, "勝敗への効き目（pt）", fontsize=14, fontweight='bold', color=INK)
 fig.text(0.70, 0.775, "赤=勝ちに貢献、緑=足を引っぱった", fontsize=10.5, color=SUB)
-fig.text(0.03, 0.025, f"{y}年{int(m)}月{int(dd)}日の値動き（前日の終値=0%）。15分ごとの株価、最後は終値。日経平均はETF「1321」　出典: Yahoo Finance、SBI証券（Moneytree経由）"
-         + ("、報道各社" if lines else ""), fontsize=10, color=SUB)
+fig.text(0.03, 0.025, f"{y}年{int(m)}月{int(dd)}日の値動き（前日の終値=0%。15分ごと、最後の点は終値ベース）", fontsize=10.5, color=SUB)
 fig.savefig(f"{out}/highlight_{d['date']}.png"); plt.close(fig)
 print(f"{out}/highlight_{d['date']}.png")
