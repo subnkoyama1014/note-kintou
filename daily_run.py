@@ -56,7 +56,7 @@ if len(sys.argv) > 1 and sys.argv[1] == '--fill':
         M = ['<callout icon="📌" color="yellow_bg">', "週間まとめ。本文をコピーしてnoteに貼り、【画像】の場所に下の同名の図(長押しで保存)を入れてください。サムネイルは見出し画像。", "</callout>", "",
              f"タイトル案: **{wk['title']}**", "", "## 画像(長押しで保存してnoteに入れる)", "",
              f"見出し画像: thumbnail_weekly_{d}.png", "{{IMG:" + f"thumbnail_weekly_{d}.png" + "}}", "",
-             f"「■今週の動き」の下: week_chart_{d}.png", "{{IMG:" + f"week_chart_{d}.png" + "}}", "",
+             f"「■今週の勝敗表」の下: week_chart_{d}.png", "{{IMG:" + f"week_chart_{d}.png" + "}}", "",
              "## 本文(noteにそのまま貼れる形)", "", "```plain text", wf, "```"]
         if f.get('weekly_sources'): M += ["", "出典(値動きの理由)"] + [f"- {u}" for u in f['weekly_sources']]
         open(f"{out}/weekly_notion.md", 'w').write("\n".join(M)); res_w = {"weekly_title": wk['title'], "weekly_notion_md": f"{out}/weekly_notion.md"}
@@ -226,8 +226,13 @@ if dt.weekday() == 4:
     WL = ["【今週の結果】", f"・10銘柄: {sg(wme)}%", f"・日経平均(配当込み): {sg(wetf)}%",
           f"・今週の勝負: {ww}勝{wl}敗({wres})", f"・通算: 私 {series[-1]['me']:.2f}/日経平均 {series[-1]['etf']:.2f}({wins}勝{losses}敗)",
           f"※{rng}の終値ベース。起点は12月14日の終値(=100)です。", "※日経平均は配当込み。ETF「1321」の終値で計算しています。", "",
-          "■今週の動き", f"【画像: week_chart_{date}.png】"]
-    WL += [f"・{datetime.date.fromisoformat(e['date']).month}/{datetime.date.fromisoformat(e['date']).day} 私 {sg(e['me'])}% / 日経平均 {sg(e['etf'] or 0)}% → {'勝ち' if e['win'] else ('負け' if e['win'] is False else '-')}" for e in W]
+          "■今週の勝敗表", f"【画像: week_chart_{date}.png】"]
+    WD = "月火水木金土日"
+    def _md(e): dd = datetime.date.fromisoformat(e['date']); return f"{dd.month}/{dd.day}({WD[dd.weekday()]})"
+    WL += [f"・{_md(e)} {'勝ち' if e['win'] else ('負け' if e['win'] is False else '-')} 差 {sg(e['me'] - (e['etf'] or 0))}ポイント(私 {sg(e['me'])}% / 日経平均 {sg(e['etf'] or 0)}%)" for e in W]
+    if W:
+        cl = min(W, key=lambda e: abs(e['me'] - (e['etf'] or 0)))
+        WL.append(f"→ {ww}勝{wl}敗。いちばんの接戦は{_md(cl)}の{abs(e_d := cl['me'] - (cl['etf'] or 0)):.2f}ポイント差({'勝ち' if cl['win'] else '負け'})")
     WL += ["", "■今週のMVPとワースト", f"・MVP: {FULL.get(mvp, mvp)}({sg(sw[mvp])}%)", f"・ワースト: {FULL.get(worst, worst)}({sg(sw[worst])}%)",
            "【週の理由: MVPとワーストの値動きの理由を1行ずつ。(報道)(推定)。見つからなければ「材料は見つからず」】", ""]
     WL += ["■今週の記録"] + ([f"・{r}" for r in wrec] or ["・特になし"]) + ["",
@@ -253,7 +258,7 @@ if dt.weekday() == 4:
         ax.text(i, ax.get_ylim()[1] if False else 0, "", fontsize=1)
     ax.axhline(0, color='#555', lw=1); ax.set_xticks(x, [f"{l}\n{'勝ち' if e['win'] else '負け'}" for l, e in zip(labs, W)], fontsize=14)
     ax.set_yticks([]); [ax.spines[k].set_visible(False) for k in ['top', 'right', 'left']]; ax.legend(frameon=False, fontsize=13, loc='upper right')
-    fig.text(0.03, 0.94, f"今週の動き（#W{wno} {rng}）", fontsize=24, fontweight='bold', color=INK)
+    fig.text(0.03, 0.94, f"今週の勝敗表（#W{wno} {rng}）", fontsize=24, fontweight='bold', color=INK)
     fig.text(0.03, 0.89, f"毎日の前日比。今週は{ww}勝{wl}敗、週の成績は 私 {sg(wme)}% / 日経平均 {sg(wetf)}%", fontsize=14, color=SUB)
     fig.text(0.03, 0.02, f"{rng}の終値ベース", fontsize=11, color=SUB)
     plt.subplots_adjust(top=0.84, bottom=0.12); fig.savefig(f"{out}/week_chart_{date}.png"); plt.close(fig)
