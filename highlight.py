@@ -7,7 +7,7 @@
 #      出力: 出力フォルダ/hl.json。標準出力に要約(話の流れ・分かれ目の時刻・その区間の値動き)
 # 図には出典・証券会社名・Moneytree・1321を出さない(全社ルール 2026-12-16)。報道の出典はNotionの出典欄に書く
 # 3) python3 highlight.py fig 出力フォルダ [fill.json]
-#      fill.json の hl_lines(「何があった？」の箇条書き3〜5行)と topix(TOPIXの前日比%)があれば図に入れる
+#      fill.json の hl_note(差が開いた理由。["日経平均側の理由(報道)","私の銘柄側の理由"] の2行まで。無ければ「ここで差が開いた」)を図に入れる
 #      出力: 出力フォルダ/highlight_YYYY-MM-DD.png
 import json, sys, os, glob, datetime
 import numpy as np
@@ -85,65 +85,57 @@ plt.rcParams['font.family'] = 'Noto Sans CJK JP'
 RED, GRN, GRY, INK, SUB = '#d62c2c', '#1f9d55', '#9aa0a6', '#222222', '#777777'
 out = sys.argv[2].rstrip('/'); d = json.load(open(f"{out}/hl.json"))
 f = json.load(open(sys.argv[3])) if len(sys.argv) > 3 else {}
-lines = f.get('hl_lines') or []; topix = f.get('topix')
 y, m, dd = d['date'].split('-'); md = f"{int(m)}/{int(dd)}"
 t = np.array(d['x']); me = np.array(d['me']); e = np.array(d['etf']); gap = me - e
 k = d['k']; win = d['win']; cross = d['cross']; dg = np.diff(gap)
 i_max, i_min = int(np.argmax(gap)), int(np.argmin(gap))
 contrib = {n: s['w'] * (s['r'][-1] - e[-1]) for n, s in d['stocks'].items()}
+# 文字は最小限(2026-12-23変更): 見出し1行と右端の終値だけ。くわしい説明は記事の本文に書く
+C = RED if win else GRN
+def tm(x): return lab(int(x) + (2 if int(x) == 148 else 0))
+if cross:
+    T = tm(t[cross[-1]]); first = gap[0] > 0
+    if win: head = f"{T}ごろに{'抜き返して' if first else '逆転して'}、そのまま勝ち"
+    else: head = f"{T}ごろに{'逆転されて' if first else '抜き返されて'}、そのまま負け"
+else: head = "一度も抜かれずに勝ち" if win else "一度もリードできずに負け"
 fig = plt.figure(figsize=(12.8, 7.2), dpi=100)
-fig.text(0.03, 0.935, f"今日のハイライト（#{d['no']} {md}）　10銘柄 vs 日経平均（配当込み）", fontsize=22, fontweight='bold', color=INK)
-fig.text(0.03, 0.885, d['story'], fontsize=16, fontweight='bold', color=RED if win else GRN)
-if topix is not None:
-    fig.text(0.03, 0.85, f"終値の前日比: 私 {sg(me[-1])}%　TOPIX（市場全体）{sg(topix)}%　日経平均 {sg(e[-1])}%", fontsize=12.5, color=SUB)
-ax = fig.add_axes([0.06, 0.13, 0.58, 0.68])
+fig.text(0.03, 0.935, f"今日のハイライト（#{d['no']} {md}）", fontsize=18, fontweight='bold', color=SUB, va='center')
+fig.text(0.03, 0.865, head, fontsize=30, fontweight='bold', color=C, va='center')
+ax = fig.add_axes([0.06, 0.11, 0.58, 0.67])
 ax.fill_between(t, me, e, where=gap >= 0, interpolate=True, color=RED, alpha=0.13, lw=0)
 ax.fill_between(t, me, e, where=gap < 0, interpolate=True, color=GRN, alpha=0.13, lw=0)
-ax.plot(t, e, color=GRY, lw=2.5, ls=(0, (4, 3)), label='日経平均（配当込み）')
-ax.plot(t, me, color=INK, lw=3, label='私（10銘柄）')
-ax.axhline(0, color='#ccc', lw=1, zorder=0); ax.axvline(150, color='#ddd', lw=6, zorder=0)
-lo, hi = min(me.min(), e.min()), max(me.max(), e.max()); pad = max((hi-lo)*0.18, 0.1)
-top = hi + max(hi-lo, 0.6)*0.85 if lines else hi + pad*1.4
-ax.set_ylim(lo-pad, top)
-ax.set_xticks([0, 60, 120, 150, 210, 270, 330], ["9:00", "10:00", "11:00", "11:30\n12:30", "13:30", "14:30", "15:30"], fontsize=11, color=SUB)
-yt = [v for v in ax.get_yticks() if lo-pad <= v <= hi + 0.3]; ax.set_yticks(yt, [f"{v:+.1f}%" if v else "0%" for v in yt], fontsize=11, color=SUB)
-ax.set_ylim(lo-pad, top); ax.set_xlim(-8, 345)
+ax.plot(t, e, color=GRY, lw=3, ls=(0, (4, 3))); ax.plot(t, me, color=INK, lw=4)
+ax.axhline(0, color='#ccc', lw=1, zorder=0)
+lo, hi = min(me.min(), e.min()), max(me.max(), e.max()); rng = max(hi-lo, 0.4)
+ax.set_ylim(lo-rng*0.10, max(hi, 0)+rng*0.12); ax.set_xlim(-8, 345)
+yt = [v for v in ax.get_yticks() if lo-rng*0.10 <= v <= max(hi, 0)+rng*0.08]
+if len(yt) > 5: yt = yt[::2] if 0 in [round(v, 6) for v in yt[::2]] else yt[1::2]
+ylo, yhi = lo-rng*0.10, max(hi, 0)+rng*0.12
+ax.set_yticks(yt, [f"{v:+.1f}%" if abs(v) > 1e-9 else "0%" for v in yt], fontsize=14, color=SUB); ax.set_ylim(ylo, yhi)
+ax.set_xticks([0, 60, 150, 270, 330], ["9:00", "10:00", "昼休み", "14:30", "15:30"], fontsize=15, color=SUB)
 for sp in ['top', 'right']: ax.spines[sp].set_visible(False)
 for sp in ['left', 'bottom']: ax.spines[sp].set_color('#ddd')
-ax.tick_params(length=0); ax.legend(frameon=False, fontsize=12, loc='lower right')
-def pin(i, text, up=True, c=INK, dx=0, ha='center'):
-    yv = me[i]; dy = (hi-lo+0.1)*0.16*(1 if up else -1)
-    ax.annotate(text, xy=(t[i], yv), xytext=(t[i]+dx, yv+dy), fontsize=11.5, fontweight='bold', color=c, ha=ha,
-                va='bottom' if up else 'top', arrowprops=dict(arrowstyle='-', color=c, lw=1))
-    ax.plot(t[i], yv, 'o', color=c, ms=7, zorder=5)
-lab2 = lambda x: lab(int(x) + (2 if int(x) in (148,) else 0))
-pin(0, f"寄り付き\n私 {sg(me[0])}% / 日経 {sg(e[0])}%", up=False, c=RED if gap[0] > 0 else GRN, dx=6, ha="left")
-if gap.min() <= -0.3 and i_min not in (0, len(t)-1): pin(i_min, f"最大ビハインド {sg(gap[i_min])}pt\n{lab2(t[i_min])}", up=False, c=GRN)
-if gap.max() >= 0.3 and i_max not in (0, len(t)-1): pin(i_max, f"最大リード {sg(gap[i_max])}pt\n{lab2(t[i_max])}", up=True, c=RED)
-kc = RED if win else GRN
-ax.axvspan(t[k], t[k+1], color=kc, alpha=0.10, lw=0)
-if lines:
-    ax.text(0.37, 0.975, f"勝負の分かれ目（{d['when']}）　差 {sg(dg[k])}pt\n何があった？", transform=ax.transAxes, fontsize=12.5, fontweight='bold', color=kc, va='top')
-    ax.text(0.37, 0.865, "\n".join("・" + l.lstrip("・") for l in lines[:5]), transform=ax.transAxes, fontsize=10.8, color=INK, va='top', linespacing=1.55,
-            bbox=dict(boxstyle='round,pad=0.5', fc='white', ec=kc, lw=1.2))
-else:
-    ax.text((t[k]+t[k+1])/2, hi+pad*1.25, f"勝負の分かれ目\n差 {sg(dg[k])}pt", fontsize=12, fontweight='bold', color=kc, ha='center', va='top')
-if cross:
-    i = cross[-1]; c = RED if gap[i] > 0 else GRN
-    ax.plot(t[i], me[i], 'D', color=c, ms=7, zorder=6)
-    ax.text(t[i], me[i]-(hi-lo+0.1)*0.06, f"{lab2(t[i])}\n{'逆転' if gap[i] > 0 else '最後の逆転'}", fontsize=10.5, color=c, ha='center', va='top')
-ax.text(t[-1]+4, me[-1], f"私 {sg(me[-1])}%", fontsize=13, fontweight='bold', color=INK, va='center')
-ax.text(t[-1]+4, e[-1], f"日経 {sg(e[-1])}%", fontsize=12, color=SUB, va='center')
-bx = fig.add_axes([0.79, 0.13, 0.19, 0.64])
+ax.tick_params(length=0)
+# 差がいちばん開いた区間: 帯と矢印で場所を示し、理由を短く書く(fill.json の hl_note。1行13字くらいで2行まで。無ければ「ここで差が開いた」)
+note = "\n".join((f.get('hl_note') or ["ここで差が開いた"])[:2])
+ylo, yhi = lo-rng*0.10, max(hi, 0)+rng*0.36; ax.set_ylim(ylo, yhi)
+ax.axvspan(t[k], t[k+1], color=C, alpha=0.20, lw=0)
+cx = (t[k]+t[k+1])/2; right = cx > 230
+ax.annotate(note, xy=(cx, max(me[k], me[k+1], e[k], e[k+1])+rng*0.02), xytext=(cx+(-34 if right else 34), yhi-rng*0.13), fontsize=19, linespacing=1.4, fontweight='bold', color=C,
+            ha='right' if right else 'left', va='center', arrowprops=dict(arrowstyle='-|>', color=C, lw=2.5, mutation_scale=20, shrinkA=4, shrinkB=0,
+            relpos=(1, 0.5) if right else (0, 0.5), connectionstyle='arc3,rad=' + ('-0.3' if right else '0.3')))
+mid = (me[-1]+e[-1])/2; sep = max(abs(gap[-1]), rng*0.13)/2; u = 1 if win else -1
+ax.text(t[-1]+6, mid+u*sep, f"私 {sg(me[-1])}%", fontsize=17, fontweight='bold', color=INK, va='center')
+ax.text(t[-1]+6, mid-u*sep, f"日経 {sg(e[-1])}%", fontsize=16, color=SUB, va='center')
+bx = fig.add_axes([0.835, 0.11, 0.145, 0.62])
 order = sorted(contrib, key=lambda n: contrib[n]); vals = [contrib[n] for n in order]
 bx.barh(range(len(order)), vals, color=[RED if v > 0 else GRN for v in vals], height=0.62); bx.axvline(0, color='#999', lw=1)
-bx.set_yticks(range(len(order)), order, fontsize=12, color=INK)
+bx.set_yticks(range(len(order)), order, fontsize=14, color=INK)
 mx = max(max(abs(v) for v in vals), 0.01)*1.1; bx.set_xlim(-mx, mx*1.9); bx.set_xticks([])
-for i, v in enumerate(vals): bx.text(mx*1.9, i, sg(v), fontsize=11, va='center', ha='right', color=RED if v > 0.004 else (GRN if v < -0.004 else SUB), fontweight='bold')
+for i, v in enumerate(vals): bx.text(mx*1.9, i, sg(v), fontsize=13, va='center', ha='right', color=RED if v > 0.004 else (GRN if v < -0.004 else SUB), fontweight='bold')
 for sp in bx.spines.values(): sp.set_visible(False)
 bx.tick_params(length=0)
-fig.text(0.70, 0.80, "勝敗への効き目（pt）", fontsize=14, fontweight='bold', color=INK)
-fig.text(0.70, 0.775, "赤=勝ちに貢献、緑=足を引っぱった", fontsize=10.5, color=SUB)
-fig.text(0.03, 0.025, f"{y}年{int(m)}月{int(dd)}日の値動き（前日の終値=0%。15分ごと、最後の点は終値ベース）", fontsize=10.5, color=SUB)
+fig.text(0.98, 0.765, "勝敗への貢献（pt）", fontsize=15, fontweight='bold', color=INK, ha='right', va='center')
+fig.text(0.03, 0.025, f"{y}年{int(m)}月{int(dd)}日の終値ベース", fontsize=11, color=SUB, va='center')
 fig.savefig(f"{out}/highlight_{d['date']}.png"); plt.close(fig)
 print(f"{out}/highlight_{d['date']}.png")

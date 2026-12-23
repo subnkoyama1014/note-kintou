@@ -10,8 +10,8 @@ import json, sys, os, subprocess, datetime
 # ---- 仕上げモード: python3 daily_run.py --fill 出力フォルダ fill.json ----
 # fill.json(金曜は weekly_reasons / weekly_honne / weekly_sources も): {"reasons":["スクエニHD(+2.06%): …(報道)"], "honne":"1〜3行", "hint":"タイトルの一言",
 #             "prev_url":"https://note.com/…", "rb_url":"https://note.com/…またはnull", "sources":["https://…"]}
-#   ハイライト図(highlight.py prep で 出力フォルダ/hl.json ができている日だけ): "hl_lines":["何があった？の箇条書き3〜5行(報道)(推定)付き"],
-#             "hl_comment":"本文用の1〜2文(分かれ目に何があったか)", "topix":TOPIXの前日比%(数値。なければnull)
+#   ハイライト図(highlight.py prep で 出力フォルダ/hl.json ができている日だけ): "hl_note":["差が開いた理由を2行まで。1行目=日経平均側(報道)、2行目=私の銘柄側"],
+#             "hl_comment":"本文用の1〜2文(分かれ目に何があったか)", (理由が見つからない日は hl_note を入れない)
 # 出力: final_body.txt(noteに貼る本文) / title.txt / notion.md(Notionページの中身。{{IMG:ファイル名}}を画像に置き換えて使う)
 if len(sys.argv) > 1 and sys.argv[1] == '--fill':
     out = sys.argv[2].rstrip('/'); f = json.load(open(sys.argv[3])); sm = json.load(open(f"{out}/summary.json"))
