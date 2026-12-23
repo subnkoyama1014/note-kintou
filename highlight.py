@@ -120,7 +120,7 @@ ax.tick_params(length=0)
 note = "\n".join((f.get('hl_note') or ["ここで差が開いた"])[:2])
 ylo, yhi = lo-rng*0.10, max(hi, 0)+rng*0.36; ax.set_ylim(ylo, yhi)
 ax.axvspan(t[k], t[k+1], color=C, alpha=0.20, lw=0)
-cx = (t[k]+t[k+1])/2; right = cx > 230
+cx = (t[k]+t[k+1])/2; right = cx > 170
 ax.annotate(note, xy=(cx, max(me[k], me[k+1], e[k], e[k+1])+rng*0.02), xytext=(cx+(-34 if right else 34), yhi-rng*0.13), fontsize=19, linespacing=1.4, fontweight='bold', color=C,
             ha='right' if right else 'left', va='center', arrowprops=dict(arrowstyle='-|>', color=C, lw=2.5, mutation_scale=20, shrinkA=4, shrinkB=0,
             relpos=(1, 0.5) if right else (0, 0.5), connectionstyle='arc3,rad=' + ('-0.3' if right else '0.3')))
