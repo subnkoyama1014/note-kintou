@@ -115,43 +115,78 @@ def man(v):
     return f"{o}万{r:,}円" if o else f"{r:,}円"
 fig = plt.figure(figsize=(12.8, 6.7), dpi=100)
 fig.patches.append(plt.Rectangle((0, 0.95), 1, 0.05, transform=fig.transFigure, fc=WC, ec='none'))  # 上の線: 勝ち=赤、負け=緑
-fig.text(0.04, 0.87, "均等保有投資 vs 日経平均", fontsize=24, fontweight='bold', color=INK)
+# 連勝・連敗の数(通算グラフの記録から数える)
+ser = d['series']; rs = []
+for i in range(1, len(ser)):
+    dm = round((ser[i]['me']/ser[i-1]['me']-1)*100, 2); de = round((ser[i]['etf']/ser[i-1]['etf']-1)*100, 2)
+    if i == len(ser)-1: dm, de = d['me_chg'], d['etf_chg']
+    rs.append((dm > de) - (dm < de))
+run = 0
+for r in reversed(rs):
+    if r != 0 and r == rs[-1]: run += 1
+    else: break
+draw = d['me_chg'] == d['etf_chg']
+if draw: badge = '引き分け'; WC = GRY; fig.patches[-1].set_facecolor(GRY)
+elif run >= 2: badge = f"{run}連勝！" if win else f"{run}連敗"
+else: badge = '今日は勝ち' if win else '今日は負け'
+fig.text(0.04, 0.865, "均等保有投資 vs 日経平均", fontsize=24, fontweight='bold', color=INK)
 fig.text(0.04, 0.80, f"#{d['no']}　{y}.{m}.{dd}", fontsize=17, color=SUB)
-fig.text(0.04, 0.63, man(d['total']), fontsize=46, fontweight='bold', color=INK)
-fig.text(0.04, 0.565, f"総資産（前日比 {'+' if d['total_chg_yen']>=0 else '−'}{abs(d['total_chg_yen']):,}円）", fontsize=15, color=SUB)
-bx = fig.add_axes([0.04, 0.33, 0.30, 0.19]); bx.axis('off')
-bx.add_patch(FancyBboxPatch((0, 0), 1, 1, boxstyle="round,pad=0,rounding_size=0.08", fc=WC, ec='none', transform=bx.transAxes))
-bx.text(0.5, 0.5, '今日は勝ち' if win else '今日は負け', fontsize=40, fontweight='bold', color='white', ha='center', va='center', transform=bx.transAxes)
-fig.text(0.04, 0.24, "私 ", fontsize=17, color=INK)
-fig.text(0.075, 0.24, f"{sgn(d['me_chg'], 1 if abs(d['me_chg'])>=0.05 else 2)}%", fontsize=17, fontweight='bold', color=col(d['me_chg']))
-fig.text(0.17, 0.24, "日経平均 ", fontsize=17, color=INK)
-fig.text(0.265, 0.24, f"{sgn(d['etf_chg'], 1 if abs(d['etf_chg'])>=0.05 else 2)}%", fontsize=17, fontweight='bold', color=col(d['etf_chg']))
-fig.text(0.04, 0.12, f"通算 {d['wins']}勝{d['losses']}敗", fontsize=24, fontweight='bold', color=INK)
-if d.get('record'): fig.text(0.04, 0.05, f"記録: {d['record']}", fontsize=16, fontweight='bold', color=RED)
-# 右: 通算グラフ
-ser = d['series']; xs = list(range(len(ser)))
-ax = fig.add_axes([0.42, 0.13, 0.54, 0.72])
+bx = fig.add_axes([0.04, 0.535, 0.34, 0.225]); bx.axis('off')
+bx.add_patch(FancyBboxPatch((0, 0), 1, 1, boxstyle="round,pad=0,rounding_size=0.07", fc=WC, ec='none', transform=bx.transAxes))
+bx.text(0.5, 0.47, badge, fontsize=62 if len(badge) <= 4 else 50, fontweight='bold', color='white', ha='center', va='center', transform=bx.transAxes)
+# スコア: 勝った側を黒の太字、負けた側を灰色(赤・緑は勝ち負けだけに使う)
+for x, nm, v, won in ((0.115, "私", d['me_chg'], win or draw), (0.305, "日経平均", d['etf_chg'], not win)):
+    c = INK if won else '#8a9097'
+    fig.text(x, 0.47, nm, fontsize=18, fontweight='bold' if won else 'normal', color=c, ha='center', va='center')
+    fig.text(x, 0.395, f"{sgn(v, 2)}%", fontsize=31, fontweight='bold', color=c, ha='center', va='center')
+fig.text(0.21, 0.395, "対", fontsize=18, color=SUB, ha='center', va='center')
+fig.patches.append(plt.Rectangle((0.04, 0.335), 0.34, 0.002, transform=fig.transFigure, fc='#e3e3e3', ec='none'))
+fig.text(0.04, 0.265, "総資産", fontsize=18, color=SUB, va='center')
+fig.text(0.38, 0.265, man(d['total']), fontsize=30, fontweight='bold', color=INK, ha='right', va='center')
+fig.text(0.04, 0.175, "通算", fontsize=18, color=SUB, va='center')
+fig.text(0.38, 0.175, f"{d['wins']}勝{d['losses']}敗", fontsize=30, fontweight='bold', color=INK, ha='right', va='center')
+# 特別な日だけの1行: 全勝・全敗、通算の逆転、10万円の節目
+res = [q['res'] for q in d['stocks']]
+if all(r == '勝' for r in res): sp, spc = "10銘柄 全勝！", RED
+elif all(r == '負' for r in res): sp, spc = "10銘柄 全敗", GRN
+elif len(ser) > 2 and (ser[-1]['me'] > ser[-1]['etf']) != (ser[-2]['me'] > ser[-2]['etf']):
+    sp, spc = ("通算で逆転！", RED) if ser[-1]['me'] > ser[-1]['etf'] else ("通算で逆転された", GRN)
+elif int(d['total'] // 100000) != int((d['total'] - d['total_chg_yen']) // 100000):
+    sp, spc = f"総資産 {int(d['total'] // 100000) * 10}万円台に", INK
+else: sp = None
+if sp: fig.text(0.21, 0.075, sp, fontsize=24, fontweight='bold', color=spc, ha='center', va='center')
+# 右: 通算グラフ(赤・緑は勝ち負けの点だけに使う。差は黒い文字で書く)
+ser = d['series']; n = len(ser); xs = list(range(n)); LG = '#b9bec4'
+ax = fig.add_axes([0.42, 0.13, 0.54, 0.70])
 ax.add_patch(FancyBboxPatch((-0.02, -0.02), 1.04, 1.04, boxstyle="round,pad=0,rounding_size=0.02", fc='white', ec='#e3e3e3', transform=ax.transAxes, clip_on=False, zorder=-5))
 me = [p['me'] - 100 for p in ser]; et = [p['etf'] - 100 for p in ser]
-ax.plot(xs, et, color=GRY, lw=3, ls=(0, (4, 3)), marker='o', ms=6)
-ax.plot(xs, me, color=INK, lw=4, marker='o', ms=8)
-ax.axhline(0, color='#ddd', lw=1, zorder=0)
-lo, hi = min(me+et+[0]), max(me+et+[0]); pad = max(0.3, (hi-lo)*0.35)
-ax.set_ylim(lo-pad, hi+pad); ax.set_xlim(-0.3, len(ser)-1+0.9 if len(ser) > 1 else 1.5)
-ax.set_xticks(xs, [p['date'] for p in ser], fontsize=12, color=SUB)
-ax.set_yticks([0], ['0%'], fontsize=11, color=SUB)
+ax.axhline(0, color='#e3e3e3', lw=1.5, zorder=0)
+ax.plot(xs, et, color=LG, lw=3, ls=(0, (4, 3)), zorder=2)
+ax.plot(xs, me, color=INK, lw=5, zorder=3)
+# 点の色: その日の前日比で日経平均に勝った日=赤、負けた日=緑、引き分け=灰色、起点=黒
+ax.plot(xs[0], me[0], 'o', color=INK, ms=10, zorder=5)
+ms = 17 if n <= 12 else (12 if n <= 25 else 7)
+for i in range(1, n):
+    dm = round((ser[i]['me']/ser[i-1]['me']-1)*100, 2); de = round((ser[i]['etf']/ser[i-1]['etf']-1)*100, 2)
+    if i == n-1: dm, de = d['me_chg'], d['etf_chg']
+    ax.plot(xs[i], me[i], 'o', color=RED if dm > de else (GRN if dm < de else GRY), ms=ms, mec='white', mew=2, zorder=6)
+lo, hi = min(me+et+[0]), max(me+et+[0]); rng = max(hi-lo, 0.6)
+bot, top = lo-rng*0.42, hi+rng*0.42
+ax.set_ylim(bot, top); ax.set_xlim(-0.05*n, (n-1)+max(1.2, n*0.36))
+ax.set_yticks([]); ax.set_xticks([xs[0], xs[-1]], [ser[0]['date'], ser[-1]['date']], fontsize=18, color=SUB)
 for sp in ax.spines.values(): sp.set_visible(False)
-ax.tick_params(length=0)
-off = (hi-lo+2*pad)*0.07; up_me = me[-1] >= et[-1]
-ax.text(xs[-1]+0.12, me[-1]+(off if up_me else -off), f"私 {sgn(me[-1], 1)}%", fontsize=15, fontweight='bold', color=INK, va='center')
-ax.text(xs[-1]+0.12, et[-1]+(-off if up_me else off), f"日経平均 {sgn(et[-1], 1)}%", fontsize=14, color=SUB, va='center')
-# 日経平均との差(最新の日): 私と日経平均の間に縦の線を引き、差をポイントで書く。リード=赤、ビハインド=緑
-gap = me[-1] - et[-1]; GC = RED if gap > 0 else (GRN if gap < 0 else GRY)
-gx = xs[-1] + 0.1
-ax.plot([gx, gx], [me[-1], et[-1]], color=GC, lw=2.5, solid_capstyle='butt')
-for yv in (me[-1], et[-1]): ax.plot([gx-0.04, gx+0.04], [yv, yv], color=GC, lw=2.5)
-ax.text(gx+0.08, (me[-1]+et[-1])/2, f"差 {sgn(gap, 1)}pt", fontsize=16, fontweight='bold', color=GC, ha='left', va='center',
-        bbox=dict(boxstyle='round,pad=0.25', fc='white', ec='none'))
-ax.set_title("12月14日からの通算（日経平均は配当込み）", fontsize=15, fontweight='bold', color=INK, loc='left', pad=10)
+ax.tick_params(length=0, pad=8)
+# 右端の名前: 重ならないように最低限の間隔をあける
+gap = me[-1] - et[-1]; mid = (me[-1]+et[-1])/2; sep = max(abs(gap), (top-bot)*0.10)/2
+s1 = 1 if gap >= 0 else -1; lx = xs[-1] + n*0.04
+ax.text(lx, mid+s1*sep, f"私 {sgn(me[-1], 1)}%", fontsize=22, fontweight='bold', color=INK, va='center')
+ax.text(lx, mid-s1*sep, f"日経 {sgn(et[-1], 1)}%", fontsize=19, color='#7d838a', va='center')
+g = f"{abs(gap):.1f}" if abs(gap) >= 0.05 else f"{abs(gap):.2f}"
+msg = f"日経平均を{g}ptリード" if gap > 0 else (f"日経平均まであと{g}pt" if gap < 0 else "日経平均とぴったり同点")
+ax.text(0.03, 0.93, msg, fontsize=27, fontweight='bold', color=INK, va='center', transform=ax.transAxes, zorder=8)
+for x0, c, t in ((0.035, RED, "勝った日"), (0.27, GRN, "負けた日")):
+    ax.plot(x0, 0.06, 'o', color=c, ms=14, transform=ax.transAxes, zorder=8)
+    ax.text(x0+0.03, 0.06, t, fontsize=19, color=INK, va='center', transform=ax.transAxes, zorder=8)
+ax.set_title("12月14日からの通算（配当込み）", fontsize=18, fontweight='bold', color=INK, loc='left', pad=12)
 fig.savefig(f"{out}/thumbnail_{date}.png"); plt.close(fig)
 print("ok")
