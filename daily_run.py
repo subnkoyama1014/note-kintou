@@ -190,7 +190,7 @@ L += ["■ルールの判定", f"【画像: holdings_pie_{date}.png】",
       "前回の記事: 【前回の毎日投稿のURL】", "ルールブック: 【#0 ルールブックのURL】", "",
       "※本記事は投資勧誘を目的としたものではありません。投資判断はご自身の責任でお願いします。", "",
       "#株式投資 #均等保有投資 #投資日記 #日本株 #資産推移"]
-# ---- 2027年からの本文: 1分(500字)で読める長さにする。サムネイルは数字なし(thumb.py) ----
+# ---- 2027年からの本文: 1分(500字)で読める長さにする。 ----
 #   events(逆転・連勝の節目・全勝全敗・売買)は、タイトルと本音で何を書くかのヒント
 def run_len(ws):
     n = 0
@@ -224,10 +224,6 @@ if short:
           "前回の記事: 【前回の毎日投稿のURL】", "ルールブック: 【#0 ルールブックのURL】", "",
           "※本記事は投資勧誘を目的としたものではありません。投資判断はご自身の責任でお願いします。", "",
           "#株式投資 #均等保有投資 #投資日記 #日本株 #資産推移"]
-    import thumb
-    WC1 = {True: thumb.RED, False: thumb.GRN}.get(None if etf_chg is None or me == etf_chg else win, thumb.GRY)
-    word = "結果は、\n本文で。" if etf_chg is None else thumb.phrase(me, etf_chg, past + [None if me == etf_chg else win], [s['res'] for s in S], lead_now, lead_prev)
-    thumb.draw(f"{out}/thumbnail_{date}.png", word, [e['me'] for e in series], [e['etf'] for e in series], WC1)
 open(f"{out}/body.txt", 'w').write("\n".join(L))
 # ---- 新しい記録とまとめ ----
 new = dict(no=no, date=date, etf_close=etf if etf is not None else st['etf_close'], total=total, wins=wins, losses=losses,
@@ -321,10 +317,6 @@ if dt.weekday() == 4:
     fig.text(0.55, 0.36, f"{sg(sw[mvp])}%", fontsize=24, fontweight='bold', color=col(sw[mvp]) if False else (RED if sw[mvp] > 0 else GRN))
     fig.text(0.55, 0.22, f"ワースト: {worst} {sg(sw[worst])}%", fontsize=18, color=SUB)
     fig.savefig(f"{out}/thumbnail_weekly_{date}.png"); plt.close(fig)
-    if short:
-        n = len(W) + 1
-        word = "今週は、\n引き分け。" if wme == wetf else ("今週は、\n勝った。" if win_w else "今週は、\n負けた。")
-        thumb.draw(f"{out}/thumbnail_weekly_{date}.png", word, [e['me'] for e in series[-n:]], [e['etf'] for e in series[-n:]], thumb.GRY if wme == wetf else WC)
 summ = dict(no=no, short=short, events=events, date=date, folder=f"{date}_{no:02d}", result=res_txt, me=me, etf=etf_chg, wins=wins, losses=losses,
             title_base=f"#{no} {md} 総資産{total:,}円({sg(tpct)}%)。",
             hints=records + moves + ([f"最下位が{plow}から{low}に交代"] if low != plow else []) +
