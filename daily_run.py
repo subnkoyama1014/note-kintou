@@ -36,7 +36,11 @@ if len(sys.argv) > 1 and sys.argv[1] == '--fill':
         else:
             res.append(line.replace("【前回の毎日投稿のURL】", f.get('prev_url') or "https://note.com/30toushinikki/n/n3c4861da29a1")
                            .replace("【#0 ルールブックのURL】", f.get('rb_url') or "【#0 ルールブックのURL】"))
-    final = "\n".join(res); title = sm['title_base'] + (f.get('hint') or sm['result'])
+    final = "\n".join(res)
+    if sm.get('short'):
+        n = len("".join(l for l in final.split("前回の記事:")[0].split("\n") if not l.startswith("【画像")))
+        if n > 500: print(f"注意: 本文が{n}字。1分で読めるように500字以内に削る", file=sys.stderr)
+    title = sm['title_base'] + (f.get('hint') or sm['result'])
     open(f"{out}/final_body.txt", 'w').write(final); open(f"{out}/title.txt", 'w').write(title)
     d = sm['date']; imgs = [("見出し画像", f"thumbnail_{d}.png"), ("「■成績ランキング」の下", f"standings_{d}.png"), ("「■ルールの判定」の下", f"holdings_pie_{d}.png")]
     if sm.get('short'): imgs = imgs[:1]
@@ -186,9 +190,8 @@ L += ["■ルールの判定", f"【画像: holdings_pie_{date}.png】",
       "前回の記事: 【前回の毎日投稿のURL】", "ルールブック: 【#0 ルールブックのURL】", "",
       "※本記事は投資勧誘を目的としたものではありません。投資判断はご自身の責任でお願いします。", "",
       "#株式投資 #均等保有投資 #投資日記 #日本株 #資産推移"]
-# ---- 平日の短縮版(2027年から)。事件の日だけ上の長い本文のまま ----
-#   事件の日: 通算の逆転 / 連勝・連敗の節目(3・5・10…)と、3連以上のストップ / 10銘柄の全勝・全敗 / 売買した日
-#   today.json に "long": true / false を入れると手で切り替えられる(当日の買い増しがまだ反映されていない日など)
+# ---- 2027年からの本文: 1分(500字)で読める長さにする。サムネイルは数字なし(thumb.py) ----
+#   events(逆転・連勝の節目・全勝全敗・売買)は、タイトルと本音で何を書くかのヒント
 def run_len(ws):
     n = 0
     for v in reversed(ws):
@@ -205,11 +208,13 @@ if win is not None:
 if won == len(S): events.append("10銘柄すべてが勝ち")
 if lost == len(S): events.append("10銘柄すべてが負け")
 if any(s['qty'] != st['stocks'][s['name']]['qty'] for s in S): events.append("売買した日")
-short = date >= "2027-01-01" and not td.get('long', bool(events))
+short = date >= "2027-01-01"
 if short:
     L = ["【本音: 1〜3行。予想は書かない】", "",
          "【今日の結果】", f"・今日の勝負: {res_txt}(私 {sg(me)}% / 日経平均(配当込み) {'【未取得】' if etf_chg is None else sg(etf_chg)+'%'})",
          f"・総資産: {total:,}円(前日比 {'+' if tchg>=0 else '−'}{abs(tchg):,}円)", f"・通算: {wins}勝{losses}敗"]
+    tr = [f"{s['name']} {st['stocks'][s['name']]['qty']}→{s['qty']}株" for s in S if s['qty'] != st['stocks'][s['name']]['qty']]
+    if tr: L.append("・今日の売買: " + "、".join(tr))
     if div: L.append(f"・受け取った配当: {', '.join(f'{k} {v:,}円' for k, v in td['dividends'].items())}")
     L += ["", "【ハイライト】",
           f"主役は{FULL.get(top['name'], top['name'])}({sg(top['day'])}%)、足を引っぱったのは{FULL.get(bot['name'], bot['name'])}({sg(bot['day'])}%)です。"]
@@ -219,6 +224,10 @@ if short:
           "前回の記事: 【前回の毎日投稿のURL】", "ルールブック: 【#0 ルールブックのURL】", "",
           "※本記事は投資勧誘を目的としたものではありません。投資判断はご自身の責任でお願いします。", "",
           "#株式投資 #均等保有投資 #投資日記 #日本株 #資産推移"]
+    import thumb
+    WC1 = {True: thumb.RED, False: thumb.GRN}.get(None if etf_chg is None or me == etf_chg else win, thumb.GRY)
+    word = "結果は、\n本文で。" if etf_chg is None else thumb.phrase(me, etf_chg, past + [None if me == etf_chg else win], [s['res'] for s in S], lead_now, lead_prev)
+    thumb.draw(f"{out}/thumbnail_{date}.png", word, [e['me'] for e in series], [e['etf'] for e in series], WC1)
 open(f"{out}/body.txt", 'w').write("\n".join(L))
 # ---- 新しい記録とまとめ ----
 new = dict(no=no, date=date, etf_close=etf if etf is not None else st['etf_close'], total=total, wins=wins, losses=losses,
@@ -312,6 +321,10 @@ if dt.weekday() == 4:
     fig.text(0.55, 0.36, f"{sg(sw[mvp])}%", fontsize=24, fontweight='bold', color=col(sw[mvp]) if False else (RED if sw[mvp] > 0 else GRN))
     fig.text(0.55, 0.22, f"ワースト: {worst} {sg(sw[worst])}%", fontsize=18, color=SUB)
     fig.savefig(f"{out}/thumbnail_weekly_{date}.png"); plt.close(fig)
+    if short:
+        n = len(W) + 1
+        word = "今週は、\n引き分け。" if wme == wetf else ("今週は、\n勝った。" if win_w else "今週は、\n負けた。")
+        thumb.draw(f"{out}/thumbnail_weekly_{date}.png", word, [e['me'] for e in series[-n:]], [e['etf'] for e in series[-n:]], thumb.GRY if wme == wetf else WC)
 summ = dict(no=no, short=short, events=events, date=date, folder=f"{date}_{no:02d}", result=res_txt, me=me, etf=etf_chg, wins=wins, losses=losses,
             title_base=f"#{no} {md} 総資産{total:,}円({sg(tpct)}%)。",
             hints=records + moves + ([f"最下位が{plow}から{low}に交代"] if low != plow else []) +
