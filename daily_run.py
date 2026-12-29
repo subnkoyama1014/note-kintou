@@ -23,10 +23,12 @@ if len(sys.argv) > 1 and sys.argv[1] == '--fill':
             hl = json.load(open(f"{out}/hl.json"))
         except Exception as ex: print("ハイライト図は作れず:", ex, file=sys.stderr)
     for line in body:
-        if line.startswith("■成績ランキング") and hl:
+        if line == "【ハイライト】" and not hl: continue
+        if (line.startswith("■成績ランキング") or line == "【ハイライト】") and hl:
             res += ["■今日の試合の流れ", f"【画像: highlight_{hl['date']}.png】", hl['story'].replace("。勝ち", "。今日は勝ち").replace("。負け", "。今日は負け") + "。"]
             if f.get('hl_comment'): res.append(f['hl_comment'].strip())
             res.append("")
+            if line == "【ハイライト】": continue
         if line.startswith("【値動きの理由"):
             res += [f"・{r}" for r in f.get('reasons', [])]
         elif line.startswith("【本音"):
@@ -37,6 +39,7 @@ if len(sys.argv) > 1 and sys.argv[1] == '--fill':
     final = "\n".join(res); title = sm['title_base'] + (f.get('hint') or sm['result'])
     open(f"{out}/final_body.txt", 'w').write(final); open(f"{out}/title.txt", 'w').write(title)
     d = sm['date']; imgs = [("見出し画像", f"thumbnail_{d}.png"), ("「■成績ランキング」の下", f"standings_{d}.png"), ("「■ルールの判定」の下", f"holdings_pie_{d}.png")]
+    if sm.get('short'): imgs = imgs[:1]
     if hl: imgs.insert(1, ("「■今日の試合の流れ」の下", f"highlight_{d}.png"))
     N = ['<callout icon="📌" color="yellow_bg">', "本文をコピーしてnoteに貼り、【画像】の場所に下の同名の図(長押しで保存)を入れてください。サムネイルは見出し画像。", "</callout>", "",
          f"タイトル案: **{title}**", "", "## 画像(長押しで保存してnoteに入れる)", ""]
@@ -183,6 +186,39 @@ L += ["■ルールの判定", f"【画像: holdings_pie_{date}.png】",
       "前回の記事: 【前回の毎日投稿のURL】", "ルールブック: 【#0 ルールブックのURL】", "",
       "※本記事は投資勧誘を目的としたものではありません。投資判断はご自身の責任でお願いします。", "",
       "#株式投資 #均等保有投資 #投資日記 #日本株 #資産推移"]
+# ---- 平日の短縮版(2027年から)。事件の日だけ上の長い本文のまま ----
+#   事件の日: 通算の逆転 / 連勝・連敗の節目(3・5・10…)と、3連以上のストップ / 10銘柄の全勝・全敗 / 売買した日
+#   today.json に "long": true / false を入れると手で切り替えられる(当日の買い増しがまだ反映されていない日など)
+def run_len(ws):
+    n = 0
+    for v in reversed(ws):
+        if v is None or v != ws[-1]: break
+        n += 1
+    return n
+past = [e['win'] for e in st.get('log', [])]
+lost = sum(s['res'] == '負' for s in S); events = []
+if lead_now != lead_prev: events.append("通算の逆転")
+if win is not None:
+    n = run_len(past + [win]); pn = run_len(past) if past else 0
+    if n == 3 or (n and n % 5 == 0): events.append(f"{n}連{'勝' if win else '敗'}")
+    elif pn >= 3 and past[-1] != win: events.append(f"{pn}連{'勝' if past[-1] else '敗'}でストップ")
+if won == len(S): events.append("10銘柄すべてが勝ち")
+if lost == len(S): events.append("10銘柄すべてが負け")
+if any(s['qty'] != st['stocks'][s['name']]['qty'] for s in S): events.append("売買した日")
+short = date >= "2027-01-01" and not td.get('long', bool(events))
+if short:
+    L = ["【本音: 1〜3行。予想は書かない】", "",
+         "【今日の結果】", f"・今日の勝負: {res_txt}(私 {sg(me)}% / 日経平均(配当込み) {'【未取得】' if etf_chg is None else sg(etf_chg)+'%'})",
+         f"・総資産: {total:,}円(前日比 {'+' if tchg>=0 else '−'}{abs(tchg):,}円)", f"・通算: {wins}勝{losses}敗"]
+    if div: L.append(f"・受け取った配当: {', '.join(f'{k} {v:,}円' for k, v in td['dividends'].items())}")
+    L += ["", "【ハイライト】",
+          f"主役は{FULL.get(top['name'], top['name'])}({sg(top['day'])}%)、足を引っぱったのは{FULL.get(bot['name'], bot['name'])}({sg(bot['day'])}%)です。"]
+    if movers: L.append("【値動きの理由: ±2%以上の銘柄だけ、1行ずつ。(報道)(推定)を付ける】")
+    L += ["", "順位表と保有割合は、" + ("今週の週次報告" if datetime.date(int(y), int(m), int(d)).weekday() == 4 else "金曜日の週次報告") + "にまとめます。", "",
+          f"※{y}年{int(m)}月{int(d)}日の終値ベース。日経平均は配当込みで、ETF「1321」の終値で計算しています。", "",
+          "前回の記事: 【前回の毎日投稿のURL】", "ルールブック: 【#0 ルールブックのURL】", "",
+          "※本記事は投資勧誘を目的としたものではありません。投資判断はご自身の責任でお願いします。", "",
+          "#株式投資 #均等保有投資 #投資日記 #日本株 #資産推移"]
 open(f"{out}/body.txt", 'w').write("\n".join(L))
 # ---- 新しい記録とまとめ ----
 new = dict(no=no, date=date, etf_close=etf if etf is not None else st['etf_close'], total=total, wins=wins, losses=losses,
@@ -276,7 +312,7 @@ if dt.weekday() == 4:
     fig.text(0.55, 0.36, f"{sg(sw[mvp])}%", fontsize=24, fontweight='bold', color=col(sw[mvp]) if False else (RED if sw[mvp] > 0 else GRN))
     fig.text(0.55, 0.22, f"ワースト: {worst} {sg(sw[worst])}%", fontsize=18, color=SUB)
     fig.savefig(f"{out}/thumbnail_weekly_{date}.png"); plt.close(fig)
-summ = dict(no=no, date=date, folder=f"{date}_{no:02d}", result=res_txt, me=me, etf=etf_chg, wins=wins, losses=losses,
+summ = dict(no=no, short=short, events=events, date=date, folder=f"{date}_{no:02d}", result=res_txt, me=me, etf=etf_chg, wins=wins, losses=losses,
             title_base=f"#{no} {md} 総資産{total:,}円({sg(tpct)}%)。",
             hints=records + moves + ([f"最下位が{plow}から{low}に交代"] if low != plow else []) +
                   ([f"{long_w['name']}が{long_w['streak']}"] if long_w['streak'][0] not in '1-' else []),
