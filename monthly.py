@@ -53,7 +53,11 @@ if cat["売買"] or cat["その他"]: alerts.append("売買または内容不明
 # 推移の記録
 hist = [h for h in st.get('pl_hist', []) if h['ym'] != ym] + [{"ym": ym, "ten_profit": tp, "all_profit": ap, "total": av}]
 low = min(ten, key=lambda p: p['value'])['name']
-BASE10 = 3114314  # 2026-12-14の終値での10銘柄の合計
+NEW = ym >= "2027-01" and 'season' in st  # 2027年からは配当なし・起点は season の日。2026年12月分は旧ルールのまま
+BASE10 = st['season']['ten'] if NEW else 3114314  # 起点の日の終値での10銘柄の合計
+_b = (st['season']['date'] if NEW else "2026-12-14").split('-'); base_day = f"{_b[0]}年{int(_b[1])}月{int(_b[2])}日"
+OPP = "日経平均" if NEW else "日経平均(配当込み)"; MEN = "私の10銘柄" if NEW else "私の10銘柄(配当込み)"
+NOTE = "お互い配当は含めず、株価だけで比べています" if NEW else "日経平均は配当込み(ETF「1321」の終値で計算)"
 mine = BASE10 * mo.get('end_me', 100) / 100; ifnk = BASE10 * mo.get('end_etf', 100) / 100
 ML = [e for e in st.get('log', []) if e['date'].startswith(ym)]
 best = max(ML, key=lambda e: e['me']) if ML else None; worst_d = min(ML, key=lambda e: e['me']) if ML else None
@@ -69,15 +73,15 @@ paywall = "―――――――― ここから有料(noteの有料ラインを
 ranked = sorted(ten, key=lambda p: -p['profit'])
 L = ["【この記事の要点】",
      f"{mon}の運用結果と、実際のお金の動きをそのまま報告します。無料部分は月の成績と今月の予定、有料部分は銘柄ごとの取得額と含み損益、受け取った配当と税金、そして数字の裏の本音です。特定の銘柄を勧めるものではなく、私の実績の記録です。", "",
-     f"■{mon}の成績", f"・10銘柄: {pc(mme)}", f"・日経平均(配当込み): {pc(metf)}",
-     f"・{last.month}月の勝負: {mo.get('w', 0)}勝{mo.get('l', 0)}敗", f"・通算: 私 {mo.get('end_me', 100):.2f}/日経平均 {mo.get('end_etf', 100):.2f}", f"※{mon}末の終値ベース。起点は2026年12月14日の終値(=100)。日経平均は配当込み(ETF「1321」の終値で計算)", "",
-     f"■{nxt}にやること(ルールどおり)", f"・評価額が最下位の{low}を買い増します(月末の評価額で判断し、月初めに売買するルール)", "",
-     "■有料部分の中身", "・同じ金額を日経平均(配当込み)に入れていたら、いくら差がついたか(実額)", f"・{last.month}月いちばん良かった日・悪かった日と、最大の落ち込み(円)", "・銘柄ごとの取得額・1株あたりの取得単価・含み損益(円)", "・10銘柄の外の保有の損益", f"・{last.month}月に受け取った配当と、引かれた税金", "・含み損益の推移", "・数字の裏の本音", "",
+     f"■{mon}の成績", f"・10銘柄: {pc(mme)}", f"・{OPP}: {pc(metf)}",
+     f"・{last.month}月の勝負: {mo.get('w', 0)}勝{mo.get('l', 0)}敗", f"・通算: 私 {mo.get('end_me', 100):.2f}/日経平均 {mo.get('end_etf', 100):.2f}", f"※{mon}末の終値ベース。起点は{base_day}の終値(=100)。{NOTE}", "",
+     f"■{nxt}にやること(ルールどおり)", "・買い増しは、バランスを見ながら好きなときに行います(1銘柄15%まで)", "",
+     "■有料部分の中身", f"・同じ金額を{OPP}に入れていたら、いくら差がついたか(実額)", f"・{last.month}月いちばん良かった日・悪かった日と、最大の落ち込み(円)", "・銘柄ごとの取得額・1株あたりの取得単価・含み損益(円)", "・10銘柄の外の保有の損益", f"・{last.month}月に受け取った配当と、引かれた税金", "・含み損益の推移", "・数字の裏の本音", "",
      paywall, "",
      "■同じ金額を日経平均に入れていたら",
-     f"・2026年12月14日に10銘柄へ入れた {BASE10:,}円 は、{mon}末で",
-     f"・私の10銘柄(配当込み): {round(mine):,}円",
-     f"・もし日経平均(配当込み)に入れていたら: {round(ifnk):,}円",
+     f"・{base_day}に10銘柄へ入れた {BASE10:,}円 は、{mon}末で",
+     f"・{MEN}: {round(mine):,}円",
+     f"・もし{OPP}に入れていたら: {round(ifnk):,}円",
      f"・差: {yen(mine - ifnk)}(私の{'勝ち' if mine > ifnk else '負け'})", "",
      f"■{last.month}月いちばん良かった日・悪かった日"] + ([
      f"・いちばん良かった日: {md_(best['date'])} 10銘柄 {pc(best['me'])}", f"・いちばん悪かった日: {md_(worst_d['date'])} 10銘柄 {pc(worst_d['me'])}"] if ML else ["・記録なし"]) + (

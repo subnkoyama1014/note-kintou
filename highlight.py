@@ -2,7 +2,7 @@
 # 1) python3 highlight.py urls YYYY-MM-DD
 #      その日の15分足を取るURL(Yahoo Finance)を11本表示する。1行ずつ「ticker URL」
 # 2) python3 highlight.py prep state.json today.json raw.json 出力フォルダ
-#      raw.json = {"1321": {"open": 寄り付きの値(open配列の最初), "close": [close配列をnullも含めてそのまま]}, "9684": {...}, ...}(11本)
+#      raw.json = {"N225": {"open": 寄り付きの値(open配列の最初), "close": [close配列をnullも含めてそのまま]}, "9684": {...}, ...}(11本)
 #      前日の終値は state.json、今日の終値は today.json から取る(最後の点は公式の終値に置き換える)
 #      出力: 出力フォルダ/hl.json。標準出力に要約(話の流れ・分かれ目の時刻・その区間の値動き)
 # 図には出典・証券会社名・Moneytree・1321を出さない(全社ルール 2026-12-16)。報道の出典はNotionの出典欄に書く
@@ -11,7 +11,7 @@
 #      出力: 出力フォルダ/highlight_YYYY-MM-DD.png
 import json, sys, os, glob, datetime
 import numpy as np
-TICKERS = {"1321": "1321", "9684": "スクエニHD", "7203": "トヨタ自動車", "2914": "JT", "6758": "ソニーG", "7011": "三菱重工業",
+TICKERS = {"N225": "N225", "9684": "スクエニHD", "7203": "トヨタ自動車", "2914": "JT", "6758": "ソニーG", "7011": "三菱重工業",
            "6762": "TDK", "9432": "NTT", "3003": "ヒューリック", "8766": "東京海上HD", "8316": "三井住友FG"}
 def sg(v, nd=2): return ("+" if v > 0.004 else ("±" if abs(v) <= 0.004 else "−")) + f"{abs(v):.{nd}f}"
 def lab(x): return f"{9 + x//60}:{x%60:02d}" if x <= 150 else f"{12 + (x-120)//60}:{(x-120)%60:02d}"
@@ -21,12 +21,12 @@ if mode == 'urls':
     d = datetime.date.fromisoformat(sys.argv[2])
     p1 = int(datetime.datetime(d.year, d.month, d.day, tzinfo=datetime.timezone.utc).timestamp())  # 日本時間9:00
     for tk in TICKERS:
-        print(tk, f"https://query1.finance.yahoo.com/v8/finance/chart/{tk}.T?interval=15m&period1={p1}&period2={p1 + 23400}")
+        print(tk, f"https://query1.finance.yahoo.com/v8/finance/chart/{'%5EN225' if tk == 'N225' else tk + '.T'}?interval=15m&period1={p1}&period2={p1 + 23400}")
     sys.exit(0)
 
 if mode == 'prep':
     st = json.load(open(sys.argv[2])); td = json.load(open(sys.argv[3])); raw = json.load(open(sys.argv[4])); out = sys.argv[5].rstrip('/')
-    if td.get('etf_close') is None: print(json.dumps({"skip": "1321の終値が無い"}, ensure_ascii=False)); sys.exit(0)
+    if td.get('nikkei_close') is None: print(json.dumps({"skip": "日経平均の終値が無い"}, ensure_ascii=False)); sys.exit(0)
     n = max(len(v['close']) for v in raw.values())
     # 足の番号 i(9:00からの15分ごと) → 図の横軸(昼休みを詰めた分)。前場の足は i<=10、後場は i>=14
     xs, idx = [0], []
@@ -42,10 +42,10 @@ if mode == 'prep':
             last = x if x is not None else last; c.append(last)
         c[-1] = close
         return [round((p/prev - 1)*100, 4) for p in c]
-    etf = series(raw['1321'], st['etf_close'], td['etf_close'])
+    etf = series(raw['N225'], st['nikkei_close'], td['nikkei_close'])
     P = sum(s['value'] for s in st['stocks'].values()); tot = np.zeros(len(xs)); stocks = {}
     for tk, name in TICKERS.items():
-        if tk == '1321': continue
+        if tk == 'N225': continue
         s = st['stocks'][name]; prev = s['value']/s['qty']; qty, val = td['positions'][tk]
         r = series(raw[tk], prev, val/qty); stocks[name] = dict(w=s['value']/P, r=r)
         tot += np.array(r) * s['value']/P

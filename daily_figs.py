@@ -7,7 +7,7 @@
 #  "stocks":[{"name":"スクエニHD","value":364500,"prev_value":374200,"ret":-2.59,"prev_ret":0,"day":-2.59,
 #             "res":"負","w":0,"l":1,"dr":0,"prev_w":null,"streak":"1連敗"}, ...]}
 #   ret=起点からの株価騰落率(%)、prev_ret=前日時点の起点からの騰落率、day=今日の株価の前日比(%)
-#   res=今日の1321との対戦結果(勝/負/分。前日比が1321を上回れば勝ち、小数第2位まで同じなら分)
+#   res=今日の日経平均との対戦結果(勝/負/分。前日比が日経平均を上回れば勝ち、小数第2位まで同じなら分)
 #   w/l/dr=通算の勝・敗・分、prev_w=前日時点の勝ち数(初日はnull)、streak=「3連勝」「2連敗」など
 #   順位表は 勝ち数の多い順→同じなら起点からの騰落率の高い順
 #   value/prev_value=今日/前日の評価額(割合と割合順位に使う)
@@ -32,14 +32,14 @@ foot = f"{y}年{int(m)}月{int(dd)}日の終値ベース"
 def sgn(v, nd=2): return ("+" if v > 0 else ("±" if v == 0 else "−")) + f"{abs(v):.{nd}f}"
 def col(v): return RED if v > 0 else (GRN if v < 0 else GRY)
 
-# ---- 1. 順位表(リーグ戦: 各銘柄が毎日1321と対戦。勝ち数の順、同じなら起点からの騰落率の順) ----
+# ---- 1. 順位表(リーグ戦: 各銘柄が毎日日経平均と対戦。勝ち数の順、同じなら起点からの騰落率の順) ----
 key = lambda s: (-s['w'], -s['ret'])
 perf = sorted(S, key=key)
 first_day = all(s.get('prev_w') is None for s in S)
 prev_rank = {} if first_day else {s['name']: i+1 for i, s in enumerate(sorted(S, key=lambda s: (-s['prev_w'], -s['prev_ret'])))}
 fig = plt.figure(figsize=(12.8, 7.2), dpi=100); ax = fig.add_axes([0, 0, 1, 1]); ax.set_xlim(0, 1280); ax.set_ylim(720, 0); ax.axis('off')
-ax.text(40, 50, f"順位表（#{d['no']} {md}）　10銘柄 vs 日経平均（配当込み）", fontsize=24, fontweight='bold', color=INK, va='center')
-ax.text(40, 90, f"毎日、各銘柄の前日比が日経平均・配当込み（{sgn(d['etf_chg'])}%）を上回れば勝ち。勝ち数→起点からの騰落率の順。▲▼は前日からの順位の上下",
+ax.text(40, 50, f"順位表（#{d['no']} {md}）　10銘柄 vs 日経平均", fontsize=24, fontweight='bold', color=INK, va='center')
+ax.text(40, 90, f"毎日、各銘柄の前日比が日経平均（{sgn(d['etf_chg'])}%）を上回れば勝ち。勝ち数→起点からの騰落率の順。▲▼は前日からの順位の上下",
         fontsize=13, color=SUB, va='center')
 cols = [(75, '順位', 'center'), (160, '変動', 'center'), (215, '銘柄', 'left'), (480, '勝', 'center'), (540, '敗', 'center'),
         (600, '分', 'center'), (680, '勝率', 'center'), (790, '連続', 'center'), (945, '起点から', 'center'), (1150, '今日', 'center')]
@@ -102,13 +102,13 @@ ax.set_aspect('equal'); plt.subplots_adjust(left=0.22, right=0.78, top=0.84, bot
 fig.text(0.02, 0.95, f"10銘柄の割合（#{d['no']} {md}）", fontsize=24, fontweight='bold', color=INK, va='center')
 fig.text(0.02, 0.895, f"外側の輪=今日、内側の薄い輪=前日（{pmd}）。▲増えた ▼減った（ポイント）、順位が入れ替わった銘柄は「順位アップ/ダウン」", fontsize=13, color=SUB, va='center')
 low = order[-1]
-fig.text(0.98, 0.03, f"評価額が最下位（今の時点の買い増し候補）: {low['name']}", fontsize=13, color=INK, ha='right', fontweight='bold')
+fig.text(0.98, 0.03, f"評価額が最下位: {low['name']}", fontsize=13, color=INK, ha='right', fontweight='bold')
 fig.text(0.02, 0.03, foot+"　色は各社のロゴの色に近づけたもの", fontsize=10.5, color=SUB)
 fig.savefig(f"{out}/holdings_pie_{date}.png"); plt.close(fig)
 
 # ---- 3. サムネイル(1280×670。#0ルールブックの見本の形) ----
-# 左: タイトル/番号・日付/総資産(万円表記)と前日比/「今日は勝ち・負け」の札/私と1321の前日比/通算の勝敗
-# 右: 12月14日からの通算グラフ(黒の実線=私、灰色の点線=日経平均(配当込み。ETF「1321」の終値で計算))。series=[{"date":"12/14","me":100,"etf":100},...]
+# 左: タイトル/番号・日付/総資産(万円表記)と前日比/「今日は勝ち・負け」の札/私と日経平均の前日比/通算の勝敗
+# 右: シーズンの起点からの通算グラフ(黒の実線=私、灰色の点線=日経平均)。series=[{"date":"12/14","me":100,"etf":100},...]
 win = d['me_chg'] > d['etf_chg']; WC = RED if win else GRN
 def man(v):
     o, r = divmod(int(v), 10000)
@@ -144,7 +144,7 @@ fig.patches.append(plt.Rectangle((0.04, 0.335), 0.34, 0.002, transform=fig.trans
 fig.text(0.04, 0.265, "総資産", fontsize=18, color=SUB, va='center')
 fig.text(0.38, 0.265, man(d['total']), fontsize=30, fontweight='bold', color=INK, ha='right', va='center')
 fig.text(0.04, 0.175, "通算", fontsize=18, color=SUB, va='center')
-fig.text(0.38, 0.175, f"{d['wins']}勝{d['losses']}敗", fontsize=30, fontweight='bold', color=INK, ha='right', va='center')
+fig.text(0.38, 0.175, f"{d['wins']}勝{d['losses']}敗" + (f"{d['draws']}分" if d.get('draws') else ""), fontsize=30, fontweight='bold', color=INK, ha='right', va='center')
 # 特別な日だけの1行: 全勝・全敗、通算の逆転、10万円の節目
 res = [q['res'] for q in d['stocks']]
 if all(r == '勝' for r in res): sp, spc = "10銘柄 全勝！", RED
@@ -187,6 +187,6 @@ ax.text(0.03, 0.93, msg, fontsize=27, fontweight='bold', color=INK, va='center',
 for x0, c, t in ((0.035, RED, "勝った日"), (0.27, GRN, "負けた日")):
     ax.plot(x0, 0.06, 'o', color=c, ms=14, transform=ax.transAxes, zorder=8)
     ax.text(x0+0.03, 0.06, t, fontsize=19, color=INK, va='center', transform=ax.transAxes, zorder=8)
-ax.set_title("12月14日からの通算（配当込み）", fontsize=18, fontweight='bold', color=INK, loc='left', pad=12)
+ax.set_title(f"{d.get('base_txt', '12月14日')}からの通算", fontsize=18, fontweight='bold', color=INK, loc='left', pad=12)
 fig.savefig(f"{out}/thumbnail_{date}.png"); plt.close(fig)
 print("ok")
